@@ -15,6 +15,7 @@ import { DEFAULT_TIERS, endpointFor, hasAnyKey, PROVIDERS, type TierMap } from "
 import { callModel } from "./http.ts";
 import { extractJson } from "./json.ts";
 import type { RawCompletion } from "./http.ts";
+import type { ModelCallRecord } from "../events/types.ts";
 import type { CompletionRequest, CompletionResult, ExternalCompleter, ModelRoute, Usage } from "./types.ts";
 
 export interface Meter {
@@ -54,6 +55,8 @@ export class ModelGateway {
   readonly heuristicTiers: ReadonlySet<Tier>;
   readonly meter: Meter = { calls: 0, tokens_in: 0, tokens_out: 0, cost_usd: 0, byPurpose: {} };
   private cache = new Map<string, { value: unknown; usage: Usage }>();
+  /** Every call since the last drain; the kernel writes them to the event log. */
+  private ledger: ModelCallRecord[] = [];
   private breakers = new Map<string, Breaker>();
   private env: NodeJS.ProcessEnv;
   private timeoutMs: number;
@@ -84,11 +87,30 @@ export class ModelGateway {
     p.cost_usd += u.cost_usd;
   }
 
+  /** Take the calls recorded since the last drain. */
+  drainLedger(): ModelCallRecord[] {
+    const out = this.ledger;
+    this.ledger = [];
+    return out;
+  }
+
   async complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
     const tier = this.tierOverride?.(req.tier, req.purpose) ?? req.tier;
+    const backend: ModelCallRecord["backend"] = this.offline ? "offline" : this.heuristicTiers.has(tier) ? "heuristic" : this.backend;
+    try {
+      const res = await this.completeInner(req, tier);
+      this.ledger.push({ purpose: req.purpose, tier, ...(req.agent ? { agent: req.agent } : {}), backend, model: res.usage.model, tokens_in: res.usage.tokens_in, tokens_out: res.usage.tokens_out, cost_usd: res.usage.cost_usd, cached: res.usage.cached, attempts: res.attempts, ok: true });
+      return res;
+    } catch (err) {
+      this.ledger.push({ purpose: req.purpose, tier, ...(req.agent ? { agent: req.agent } : {}), backend, model: "", tokens_in: 0, tokens_out: 0, cost_usd: 0, cached: false, attempts: 0, ok: false, error: (err as Error).message.slice(0, 300) });
+      throw err;
+    }
+  }
+
+  private async completeInner<T>(req: CompletionRequest<T>, tier: Tier): Promise<CompletionResult<T>> {
     if (this.offline || this.heuristicTiers.has(tier)) {
       const value = req.schema.parse(req.offline());
-      const usage: Usage = { tokens_in: 0, tokens_out: 0, cost_usd: 0, model: "offline", cached: false };
+      const usage: Usage = { tokens_in: 0, tokens_out: 0, cost_usd: 0, model: this.offline ? "offline" : "heuristic", cached: false };
       this.record(req.purpose, usage);
       return { value, usage, attempts: 0 };
     }

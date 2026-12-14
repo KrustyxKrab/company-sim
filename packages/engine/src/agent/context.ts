@@ -80,7 +80,7 @@ export async function buildWakeInput(
   digests: Map<string, EventDigest>,
   now: number,
   maxSteps: number,
-): Promise<{ input: WakeInput; offScript: boolean }> {
+): Promise<{ input: WakeInput; offScript: boolean; noise: { biases: string[]; forgot: boolean } }> {
   const { pack, org, embedder, dials, seed } = deps;
   const ps = s.people.get(p.id);
   const views = triggers.map((e) => triggerView(e, org, digests.get(e.id)));
@@ -92,11 +92,12 @@ export async function buildWakeInput(
     .map((o) => ({ name: o.name, tie: tie(s, p.id, o.id) }))
     .filter((g) => g.tie < -0.3)
     .sort((a, b) => a.tie - b.tie);
+  const biases = activeBiases(p, situationText, dials);
   const card = todayCard(
     p,
     ps?.daily ?? { mood: 0.55, energy: 0.6, stress: 0.3 },
     { hour: hourOf(now), unread: ps?.unread.length ?? 0, wakesToday: ps?.wakesToday ?? 0, grudges },
-    activeBiases(p, situationText, dials),
+    biases,
     slip.offScript,
   );
 
@@ -146,6 +147,7 @@ export async function buildWakeInput(
 
   return {
     offScript: slip.offScript,
+    noise: { biases: biases.map((b) => b.name), forgot: !!(slip.forget && mem.length > 1) },
     input: {
       agentId: p.id,
       seed,

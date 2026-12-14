@@ -35,6 +35,8 @@ export const EventTypes = {
   dailyState: "people.daily_state",
   runDegraded: "run.degraded",
   runEnded: "run.ended",
+  /** Every model call since the previous one (purpose, tier, agent, model, tokens, cost, failures). */
+  modelUsage: "model.usage",
 } as const;
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes] | (string & {});
@@ -156,6 +158,27 @@ export interface RoutingStageRecord {
   threshold?: number;
   decision?: "ignore" | "note" | "act";
   reason?: string;
+  /** Glance: what the model decided before slips changed it, and how urgent it found it. */
+  model_decision?: "ignore" | "note" | "act";
+  urgency?: number;
+  /** Glance: the seeded slip roll that applied (only the ones that fired). */
+  slip?: { misread?: boolean; no_reply?: boolean; delay_minutes?: number };
+}
+
+/** One model call, as logged in model.usage events. */
+export interface ModelCallRecord {
+  purpose: string;
+  tier: string;
+  agent?: string;
+  backend: "offline" | "byok" | "external" | "heuristic";
+  model: string;
+  tokens_in: number;
+  tokens_out: number;
+  cost_usd: number;
+  cached: boolean;
+  attempts: number;
+  ok: boolean;
+  error?: string;
 }
 
 export interface RoutingDecidedPayload {

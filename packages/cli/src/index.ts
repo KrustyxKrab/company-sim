@@ -115,14 +115,13 @@ async function run(file: string) {
   const how = await sim.kernel.start();
   console.log(`${how} at ${fmtSim(sim.kernel.now)}`);
   const stats = await sim.kernel.run();
-  const { markdown, checks } = await sim.report();
-  const outDir = path.resolve(".runs", sim.worldId);
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(path.join(outDir, "report.md"), markdown);
+  const { checks, reportFile, resultFile, result } = await sim.finish();
   console.log(`\nstopped: ${stats.stopReason} at ${fmtSim(sim.kernel.now)}`);
   console.log(`routed ${stats.routed} events, ${stats.glanced} glances, ${stats.wakes} wakes, $${sim.gateway.meter.cost_usd.toFixed(4)}`);
   for (const c of checks) console.log(`${c.passed ? "PASS" : "FAIL"}  ${c.label}`);
-  console.log(`report: ${path.relative(process.cwd(), path.join(outDir, "report.md"))}`);
+  for (const sig of result.signals.filter((x) => x.severity === "high").slice(0, 5)) console.log(`!  ${sig.message}`);
+  console.log(`report: ${path.relative(process.cwd(), reportFile)}`);
+  console.log(`result: ${path.relative(process.cwd(), resultFile)} (machine-readable, every claim cites event ids)`);
   await sim.close();
 }
 

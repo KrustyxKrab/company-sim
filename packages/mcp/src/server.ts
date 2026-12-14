@@ -11,7 +11,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { NewCompanySchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
+import { compareResults, NewCompanySchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
@@ -465,6 +465,49 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
       guard(async () => {
         const { markdown, checks } = await runs.get(world).sim.report();
         return { status: runs.info(world).status, checks, markdown };
+      }),
+  );
+
+  server.registerTool(
+    "get_result",
+    {
+      title: "Get result",
+      description:
+        "Machine-readable result of a world, built only from its event log, for agents that iterate on an input. Per input: reach funnel, " +
+        "per-person outcome (acted, noted, ignored, below_threshold, not_reached) with reasons, replies, internal messages, concerns raised, " +
+        "rejected actions; checks; and `signals`: what to change next, each with a suggestion and the event ids it rests on (read them with read_events). " +
+        "Works on open and closed worlds. Check run.evidence_quality: heuristics_only means no model decided anything.",
+      inputSchema: {
+        world: z.string(),
+        scenario: z.string().optional().describe("Only for a closed world without result.json: rebuild from the log with this scenario's company"),
+        include: z.array(z.enum(["checks", "inputs", "signals", "usage"])).optional().describe("Sections to return; default all"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const { status, result } = await runs.result(a.world, a.scenario ? resolveScenario(a.scenario) : undefined);
+        if (!a.include) return { status, ...result };
+        const { checks, inputs, signals, usage, ...head } = result;
+        const parts = { checks, inputs, signals, usage };
+        return { status, ...head, ...Object.fromEntries(a.include.map((k) => [k, parts[k]])) };
+      }),
+  );
+
+  server.registerTool(
+    "compare_runs",
+    {
+      title: "Compare runs",
+      description:
+        "Side by side for runs of variants of the same input (e.g. two versions of an email): checks passed, replies, acted, ignored, " +
+        "concern categories and high-severity signals. Use it to pick the better variant, then get_result on it for the why.",
+      inputSchema: { worlds: z.array(z.string()).min(2).max(10) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ worlds }) =>
+      guard(async () => {
+        const results = await Promise.all(worlds.map(async (w) => (await runs.result(w)).result));
+        return { runs: compareResults(results) };
       }),
   );
 

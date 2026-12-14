@@ -11,6 +11,8 @@ import type { Tier } from "./pack/schema.ts";
 import type { Embedder, ExternalCompleter } from "./models/types.ts";
 import { loadPack } from "./pack/loader.ts";
 import { buildReport } from "./scenario/report.ts";
+import { buildResult } from "./scenario/result.ts";
+import { mkdirSync, writeFileSync } from "node:fs";
 import type { Scenario } from "./scenario/manifest.ts";
 import { WorldKernel } from "./world/kernel.ts";
 
@@ -68,6 +70,27 @@ export async function createSim(o: SimOptions) {
     async report() {
       const events = await store.read(worldId);
       return buildReport({ ...o.scenario, runtime }, events, kernel.state, kernel.org, kernel.stats, gateway.meter, gateway.offline, gateway.external ? `${gateway.external.id} (no key, client model)` : "own key");
+    },
+    /** Structured result, built from the event log only. */
+    async result() {
+      const events = await store.read(worldId);
+      return buildResult({ world: worldId, events, pack, success: o.scenario.success, scenarioId: o.scenario.id, task: o.scenario.task });
+    },
+    /**
+     * Close the run: log run.ended, then write report.md and result.json to
+     * <runsDir>/<world>/. Safe to call more than once (run.ended is logged once).
+     */
+    async finish(extra: Record<string, unknown> = {}) {
+      await kernel.end(extra);
+      const { markdown, checks } = await this.report();
+      const result = await this.result();
+      const dir = path.join(runsDir, worldId);
+      mkdirSync(dir, { recursive: true });
+      const reportFile = path.join(dir, "report.md");
+      const resultFile = path.join(dir, "result.json");
+      writeFileSync(reportFile, markdown);
+      writeFileSync(resultFile, JSON.stringify(result, null, 2));
+      return { markdown, checks, result, reportFile, resultFile };
     },
     async close() {
       await kernel.close();
