@@ -33,3 +33,4 @@ export * from "./scenario/manifest.ts";
 export * from "./scenario/report.ts";
 export * from "./sim.ts";
 export * from "./scene/derive.ts";
+export * from "./noise/card.ts";

@@ -1,5 +1,6 @@
 import { Hub, Sieve } from "@lucasmarkes/hairline/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Personality } from "./Personality";
 import { agentOf, api, describe, EXTERNAL, personName, setState, useStore } from "../store";
 import type { RoutingStage, SimEvent } from "../types";
 
@@ -164,6 +165,7 @@ export function Person({ id }: { id: string }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [tab, setTab] = useState<"talk" | "personality">("talk");
   const scroller = useRef<HTMLDivElement>(null);
   const p = hello?.people.find((x) => x.id === id);
 
@@ -221,8 +223,13 @@ export function Person({ id }: { id: string }) {
       </div>
       <div className="role">{p.title}</div>
       <div className="muted small">
-        {p.mbti} · {p.style.join("; ")} · may commit up to {p.approval_limit_eur.toLocaleString("de-DE")} €
+        {p.mbti} · {p.personality.grounding.split(":")[0]} · may commit up to {p.approval_limit_eur.toLocaleString("de-DE")} €
       </div>
+      <div className="tabs">
+        <button className={`chip ${tab === "talk" ? "on" : ""}`} onClick={() => setTab("talk")}>Talk</button>
+        <button className={`chip ${tab === "personality" ? "on" : ""}`} onClick={() => setTab("personality")}>Personality</button>
+      </div>
+      {tab === "personality" && <Personality card={p.personality} />}
       {live && (
         <div className="vitals">
           <div>mood {bar(live.mood)}</div>
@@ -233,6 +240,8 @@ export function Person({ id }: { id: string }) {
           </div>
         </div>
       )}
+      {tab === "talk" && (
+        <>
       <label className="toggle">
         <input type="checkbox" checked={showThoughts} onChange={(e) => setState({ showThoughts: e.target.checked })} /> show what they think, next to what they say
       </label>
@@ -265,6 +274,8 @@ export function Person({ id }: { id: string }) {
             </div>
           ))}
         </details>
+      )}
+        </>
       )}
     </div>
   );

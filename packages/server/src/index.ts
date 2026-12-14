@@ -16,6 +16,7 @@ import {
   type Scenario,
   type SimEvent,
   deriveScene,
+  personalityCard,
 } from "@company-sim/engine";
 
 export interface ServerOptions {
@@ -164,6 +165,7 @@ export async function startServer(o: ServerOptions) {
         voice: p.noise.voice,
         approval_limit_eur: p.role.approval_limit_eur,
         working_hours: p.working_hours,
+        personality: personalityCard(p),
       })),
       events: recent.slice(-1500),
       clock: clock(),
