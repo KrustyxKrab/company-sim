@@ -11,7 +11,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { compareResults, NewCompanySchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
+import { summariseEnsemble, compareResults, NewCompanySchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
@@ -319,11 +319,13 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
           .describe("Your own inputs to test (an email, idea, offer, news, state patch) at a simulated day/hour; added to the scenario's inputs"),
         replace_inputs: z.boolean().default(false).describe("Use only `inputs`, dropping the scenario's own"),
         task: z.string().optional().describe("What the run should find out; shown in the report"),
+        uncertainty: z.number().min(0).max(3).optional().describe("Spread for values we are unsure about (drawn per run from their confidence). 0 = best estimates only; default the scenario's, 1"),
       },
     },
     async (a) =>
       guard(async () => {
         const run = await runs.start(server.server, {
+          uncertaintyScale: a.uncertainty,
           scenarioFile: resolveScenario(a.scenario),
           kind: "run",
           models: a.models,
@@ -510,6 +512,79 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
       guard(async () => {
         const results = await Promise.all(worlds.map(async (w) => (await runs.result(w)).result));
         return { runs: compareResults(results) };
+      }),
+  );
+
+  server.registerTool(
+    "start_ensemble",
+    {
+      title: "Start an ensemble of runs",
+      description:
+        "Run the same scenario and inputs several times with different seeds. Values we are unsure about (low confidence grounding, priors, defaults) " +
+        "are drawn anew in each run, and the human noise differs too. Then call get_ensemble_result with the worlds: it reports how often each person " +
+        "acted, how often each check passed, and which unknown values changed the outcome. With models=client every run asks you for turns.",
+      inputSchema: {
+        scenario: z.string(),
+        runs: z.number().int().min(2).max(20).default(5),
+        models: Models,
+        inputs: z.array(ScenarioInputSchema).optional(),
+        replace_inputs: z.boolean().default(false),
+        task: z.string().optional(),
+        max_sim_days: z.number().positive().optional(),
+        max_wakes: z.number().int().positive().optional(),
+        heuristic_tiers: z.array(TierSchema).optional(),
+        uncertainty: z.number().min(0).max(3).optional().describe("Spread multiplier for uncertain values; default 1"),
+      },
+    },
+    async (a) =>
+      guard(async () => {
+        const file = resolveScenario(a.scenario);
+        const base = path.basename(file).replace(/\.ya?ml$/, "");
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+        const worlds: string[] = [];
+        for (let i = 0; i < a.runs; i++) {
+          const run = await runs.start(server.server, {
+            scenarioFile: file,
+            kind: "run",
+            models: a.models,
+            world: `${base}-ens-${stamp}-${i + 1}`,
+            seed: `ens-${stamp}-${i + 1}`,
+            inputs: a.inputs,
+            replaceInputs: a.replace_inputs,
+            task: a.task,
+            maxSimDays: a.max_sim_days,
+            maxWakes: a.max_wakes,
+            heuristicTiers: a.heuristic_tiers,
+            uncertaintyScale: a.uncertainty,
+          });
+          worlds.push(run.info.world);
+        }
+        return { worlds, next: "Wait until run_status shows every world finished (answer pending_turns if models=client), then get_ensemble_result { worlds }." };
+      }),
+  );
+
+  server.registerTool(
+    "get_ensemble_result",
+    {
+      title: "Ensemble result",
+      description:
+        "Combine runs of the same inputs (from start_ensemble): per input and person the share of runs per outcome and whether it is stable, " +
+        "the pass rate of each check, and drivers: unknown values whose draws separate runs where a person acted from runs where they did not. " +
+        "Ground the drivers first (they matter most for this question).",
+      inputSchema: { worlds: z.array(z.string()).min(2).max(20) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ worlds }) =>
+      guard(async () => {
+        const results = await Promise.all(worlds.map(async (w) => (await runs.result(w)).result));
+        return summariseEnsemble(
+          results.map((r) => ({
+            world: r.world,
+            outcomes: r.inputs.map((i) => Object.fromEntries(i.people.map((p) => [p.id, p.outcome]))),
+            checks: Object.fromEntries(r.checks.map((c) => [c.label, c.passed])),
+            draws: r.uncertainty?.draws ?? [],
+          })),
+        );
       }),
   );
 

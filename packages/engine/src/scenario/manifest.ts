@@ -72,6 +72,11 @@ export const ScenarioSchema = z.object({
       off_script: z.number().min(0).max(1).default(1),
     })
     .default({}),
+  /**
+   * Values we are unsure about vary per run: each run draws them around their best estimate with a
+   * spread set by their confidence (grounding/uncertainty.ts). scale 0 = always the best estimate.
+   */
+  uncertainty: z.object({ scale: z.number().min(0).max(3).default(1) }).default({}),
   approvals: z.enum(["watch", "in_loop"]).default("watch"),
   runtime: z.enum(["inproc", "worker"]).default("worker"),
   /** Max agent loop steps per wake. */

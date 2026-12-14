@@ -128,6 +128,10 @@ export class RunManager {
     inputs?: ScenarioInput[];
     replaceInputs?: boolean;
     task?: string;
+    /** Overrides the scenario's seed (ensembles use one seed per run). */
+    seed?: string;
+    /** Spread for uncertain values; 0 = best estimates only. Default: the scenario's (1). */
+    uncertaintyScale?: number;
   }): Promise<Run> {
     const models = this.resolveModels(o.models, server);
     const loaded = loadScenario(o.scenarioFile);
@@ -136,6 +140,8 @@ export class RunManager {
     const scenario: Scenario = {
       ...base,
       task: o.task ?? base.task,
+      seed: o.seed ?? base.seed,
+      uncertainty: o.uncertaintyScale !== undefined ? { scale: o.uncertaintyScale } : base.uncertainty,
       inputs: o.kind === "chat" ? [] : [...(o.replaceInputs ? [] : base.inputs), ...(o.inputs ?? [])],
       budget: {
         ...base.budget,

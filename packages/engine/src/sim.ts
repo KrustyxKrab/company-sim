@@ -15,6 +15,7 @@ import { buildResult } from "./scenario/result.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Scenario } from "./scenario/manifest.ts";
 import { WorldKernel } from "./world/kernel.ts";
+import { sampleUncertainty } from "./grounding/uncertainty.ts";
 
 export interface SimOptions {
   scenario: Scenario;
@@ -52,7 +53,10 @@ async function pickEmbedder(gateway: ModelGateway, log: (l: string) => void): Pr
 
 export async function createSim(o: SimOptions) {
   const log = o.log ?? (() => undefined);
-  const pack = await loadPack(o.scenario.packDir, { noiseLibraries: o.scenario.noiseLibraryDirs });
+  const loaded = await loadPack(o.scenario.packDir, { noiseLibraries: o.scenario.noiseLibraryDirs });
+  // What we are unsure about is drawn once per run (seeded); the draws go into world.started.
+  const scale = o.scenario.uncertainty?.scale ?? 1;
+  const { pack, draws } = sampleUncertainty(loaded, `${loaded.company.id}:${o.scenario.seed}`, { scale });
   const runsDir = o.runsDir ?? path.resolve(".runs");
   const store = o.store ?? (await createStore(runsDir));
   const gateway = new ModelGateway({ mode: o.mode ?? "auto", external: o.external, heuristicTiers: o.heuristicTiers });
@@ -60,7 +64,7 @@ export async function createSim(o: SimOptions) {
   const runtime = o.runtime ?? o.scenario.runtime;
   const host = runtime === "worker" ? new WorkerHost() : new InProcessHost();
   const worldId = o.worldId ?? `${o.scenario.id}-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
-  const kernel = new WorldKernel({ worldId, pack, scenario: { ...o.scenario, runtime }, store, gateway, embedder, host, log, onEvent: o.onEvent });
+  const kernel = new WorldKernel({ worldId, pack, scenario: { ...o.scenario, runtime }, store, gateway, embedder, host, log, onEvent: o.onEvent, startMeta: { uncertainty: { scale, draws } } });
   return {
     worldId,
     pack,

@@ -196,3 +196,20 @@ describe("simulator over MCP", () => {
     expect(client.getInstructions()).toMatch(/models=client/);
   });
 });
+
+describe("ensembles", () => {
+  it("runs the same inputs with different seeds and reports shares and drivers", async () => {
+    const { call, until } = await connect();
+    const ens = await call("start_ensemble", { scenario: "outreach-predictive-maintenance", models: "offline", runs: 3 });
+    expect(ens.worlds).toHaveLength(3);
+    for (const w of ens.worlds) expect((await until(w)).status).toBe("finished");
+    const r = await call("get_ensemble_result", { worlds: ens.worlds });
+    expect(r.runs).toBe(3);
+    expect(r.inputs.length).toBeGreaterThan(0);
+    const p = r.inputs[0].people[0];
+    expect(Object.values(p.outcomes).reduce((a: number, b) => a + (b as number), 0)).toBe(3);
+    const started = await call("read_events", { world: ens.worlds[0], types: ["world.started"] });
+    expect(started.events[0].payload.uncertainty.draws.length).toBeGreaterThan(10);
+    expect(Array.isArray(r.drivers)).toBe(true);
+  });
+});
