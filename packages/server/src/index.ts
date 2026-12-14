@@ -16,6 +16,7 @@ import {
   type Scenario,
   type SimEvent,
   deriveScene,
+  personalityCard,
 } from "@company-sim/engine";
 
 export interface ServerOptions {
@@ -85,10 +86,21 @@ export async function startServer(o: ServerOptions) {
 
   let sim: Awaited<ReturnType<typeof createSim>>;
   let playing = true;
-  let speed = o.speed ?? 6;
+  let speed = o.speed ?? 10;
   let skipQuiet = true;
   let stopReason: string | null = null;
   let busy = false;
+  /** Paused because nobody has anything left to react to; the next input resumes. */
+  let idle = false;
+
+  /** New input from the user: resume a world that paused itself for being idle. */
+  function wakeUp() {
+    if (idle) {
+      idle = false;
+      playing = true;
+    }
+    broadcast({ type: "clock", clock: clock(), people: people() });
+  }
 
   async function boot() {
     recent.length = 0;
@@ -105,6 +117,9 @@ export async function startServer(o: ServerOptions) {
         broadcast({ type: "event", event: e });
       },
     });
+    sim.kernel.paced = true;
+    idle = false;
+    playing = true;
     await sim.kernel.start();
     broadcast({ type: "hello", ...hello() });
     log(`world ${sim.worldId} (${sim.gateway.offline ? "offline" : "live models"})`);
@@ -136,6 +151,7 @@ export async function startServer(o: ServerOptions) {
       playing,
       speed,
       skipQuiet,
+      idle,
       stopReason,
       cost_usd: sim.gateway.meter.cost_usd,
       calls: sim.gateway.meter.calls,
@@ -164,6 +180,7 @@ export async function startServer(o: ServerOptions) {
         voice: p.noise.voice,
         approval_limit_eur: p.role.approval_limit_eur,
         working_hours: p.working_hours,
+        personality: personalityCard(p),
       })),
       events: recent.slice(-1500),
       clock: clock(),
@@ -185,11 +202,17 @@ export async function startServer(o: ServerOptions) {
     }
     busy = true;
     try {
-      let target = sim.kernel.now + speed * dt;
-      // Fast-forward: jump over stretches where nobody has anything to react to.
-      const live = sim.kernel.nextLiveAt();
-      if (skipQuiet && (live === null || live > target + 60)) target = Math.max(target, Math.min(live ?? target + 120, sim.kernel.now + 240));
-      stopReason = await sim.kernel.runUntil(target);
+      if (skipQuiet && sim.kernel.isIdle()) {
+        // Nothing left to react to: wait for the user instead of fast-forwarding for months.
+        playing = false;
+        idle = true;
+      } else {
+        let target = sim.kernel.now + speed * dt;
+        // Fast-forward: jump over stretches where nobody has anything to react to.
+        const live = sim.kernel.nextLiveAt();
+        if (skipQuiet && (live === null || live > target + 60)) target = Math.max(target, Math.min(live ?? target + 120, sim.kernel.now + 240));
+        stopReason = await sim.kernel.runUntil(target);
+      }
     } catch (err) {
       log(`! tick failed: ${(err as Error).message}`);
       playing = false;
@@ -223,6 +246,7 @@ export async function startServer(o: ServerOptions) {
         const text = String(b.text ?? "").trim().slice(0, 4000);
         if (!text) return json(400, { error: "empty message" });
         const e = await sim.kernel.say(String(b.agent), text);
+        wakeUp();
         return json(200, { event_id: e.id });
       }
       if (url.pathname === "/api/inject" && req.method === "POST") {
@@ -231,6 +255,7 @@ export async function startServer(o: ServerOptions) {
         const unknown = parsed.data.to.filter((id) => !sim.kernel.org.person(id));
         if (unknown.length) return json(400, { error: `unknown recipient(s): ${unknown.join(", ")}` });
         const e = await sim.kernel.inject(parsed.data);
+        wakeUp();
         return json(200, { event_id: e.id });
       }
       if (url.pathname === "/api/reset" && req.method === "POST") {

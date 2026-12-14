@@ -11,6 +11,7 @@ import type { CompanyPack, Person } from "../pack/schema.ts";
 import { activeBiases } from "../noise/biases.ts";
 import type { NoiseDials } from "../noise/dials.ts";
 import { describeMbti, mbtiType } from "../noise/mbti.ts";
+import { personaLines } from "../noise/card.ts";
 import { rollSlips } from "../noise/slips.ts";
 import { todayCard } from "../noise/today-card.ts";
 import { eventText } from "../routing/digest.ts";
@@ -37,9 +38,7 @@ export function coreBlock(pack: CompanyPack, org: OrgGraph, p: Person): string {
     `## Your role\nGoal: ${p.role.goal}\nResponsibilities:\n${p.role.responsibilities.map((r) => `- ${r}`).join("\n")}`,
     `Allowed: ${p.role.allowed.join("; ") || "-"}\nNot allowed: ${p.role.not_allowed.join("; ") || "-"}\nYou may commit at most ${p.role.approval_limit_eur} EUR on your own.`,
     `You report to: ${manager ? `${manager.name} (${manager.id})` : "nobody (top of the company)"}. Works closely with: ${p.role.coordination.join(", ") || "-"}`,
-    `## Personality (${mbtiType(p.noise.mbti)})\n${describeMbti(p.noise.mbti).join("; ")}. Risk appetite ${p.noise.traits.risk_appetite.toFixed(1)}, conscientiousness ${p.noise.traits.conscientiousness.toFixed(1)}.`,
-    p.noise.voice.length ? `Phrases you actually use: ${p.noise.voice.map((v) => `"${v}"`).join(", ")}` : "",
-    p.noise.private_goal ? `Private goal (never say it outright): ${p.noise.private_goal}` : "",
+    ...personaLines(p.noise),
     persona ? `## How to speak\n${persona}` : "",
     `## Colleagues (use these ids as recipients)\n${directory}`,
   ]

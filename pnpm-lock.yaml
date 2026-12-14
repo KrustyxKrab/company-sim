@@ -81,9 +81,6 @@ importers:
 
   packages/web:
     dependencies:
-      '@lucasmarkes/hairline':
-        specifier: 0.5.1
-        version: 0.5.1(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -273,14 +270,6 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
-
-  '@lucasmarkes/hairline@0.5.1':
-    resolution: {integrity: sha512-zjY3bdMC3As/+enKitZ1X+D1HjpesQiAKzG1sbCFsOrb5xIuJEoepkJTBIO4jmFh6JXOQlGGylhV71nr9ipNpQ==}
-    peerDependencies:
-      react: '>=18'
-    peerDependenciesMeta:
-      react:
-        optional: true
 
   '@modelcontextprotocol/sdk@1.32.2':
     resolution: {integrity: sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==}
@@ -1466,10 +1455,6 @@ snapshots:
       hono: 4.13.27
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
-
-  '@lucasmarkes/hairline@0.5.1(react@19.3.1)':
-    optionalDependencies:
-      react: 19.3.1
 
   '@modelcontextprotocol/sdk@1.32.2(zod@3.25.76)':
     dependencies:

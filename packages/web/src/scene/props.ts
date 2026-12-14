@@ -73,9 +73,9 @@ registerProp("sts-crane", {
         else queued = Math.min(3, queued + 1);
       },
       read: () => ({
-        name: (spec.label ?? "Container crane").toUpperCase(),
-        hint: "click to hoist",
-        read: `box ${Math.max(1, moved + (carrying ? 1 : 0))} of ${SHIP} · ${phase}`,
+        name: spec.label ?? "Container crane",
+        hint: "Click to hoist",
+        read: `box ${Math.max(1, moved + (carrying ? 1 : 0))} of ${SHIP}, ${phase}`,
       }),
       draw(f) {
         const { P, front, now } = f;
@@ -198,9 +198,9 @@ registerProp("container-stack", {
         drop.v = 0;
       },
       read: () => ({
-        name: (spec.label ?? "Container stack").toUpperCase(),
-        hint: "click to stack a box",
-        read: `${slots.reduce((a, s) => a + s.h, 0)} boxes · ${COLS * ROWS} slots`,
+        name: spec.label ?? "Container stack",
+        hint: "Click to stack a box",
+        read: `${slots.reduce((a, s) => a + s.h, 0)} boxes, ${COLS * ROWS} slots`,
       }),
       draw(f) {
         const { P, front } = f;
@@ -242,7 +242,7 @@ registerProp("server-rack", {
         burst++;
         for (let i = 0; i < units.length; i++) if ((i * 7 + burst * 5) % 3 === 0) lit[i] = now + 900 + ((i * 131) % 7) * 220;
       },
-      read: () => ({ name: (spec.label ?? "Server racks").toUpperCase(), hint: "click to send load", read: `${RACKS} racks · ${busy} of ${units.length} units busy` }),
+      read: () => ({ name: spec.label ?? "Server racks", hint: "Click to send load", read: `${RACKS} racks, ${busy} of ${units.length} units busy` }),
       draw(f) {
         const items: Array<{ el: Element; key: number }> = [];
         busy = 0;
@@ -293,7 +293,7 @@ registerProp("warehouse-rack", {
         drop.x = 8;
         drop.v = 0;
       },
-      read: () => ({ name: (spec.label ?? "Warehouse racks").toUpperCase(), hint: "click to move a pallet", read: `${filled.filter(Boolean).length} of ${filled.length} bays full` }),
+      read: () => ({ name: spec.label ?? "Warehouse racks", hint: "Click to move a pallet", read: `${filled.filter(Boolean).length} of ${filled.length} bays full` }),
       draw(f) {
         const moving = stepS(drop, f.dt);
         const items: Array<{ el: Element; key: number }> = [];
@@ -343,7 +343,7 @@ registerProp("conveyor", {
       trigger(now) {
         flying.push({ t0: now, el: solid(crates) });
       },
-      read: () => ({ name: (spec.label ?? "Production line").toUpperCase(), hint: "click to start a crate", read: `${through} crate${through === 1 ? "" : "s"} through · ${flying.length} on the belt` }),
+      read: () => ({ name: spec.label ?? "Production line", hint: "Click to start a crate", read: `${through} crate${through === 1 ? "" : "s"} through, ${flying.length} on the belt` }),
       draw(f) {
         legs.forEach(([a, b], i) => post(f.P, f.front, legEls[i]!, ...w(a, b), 0.5, 0, 5));
         block(f.P, f.front, belt, bx(0, -4, 34, 4), 5, 6.4, 1.2, 0.7);
@@ -394,7 +394,7 @@ registerProp("storefront", {
         const pg = mk("g", {}, queue);
         people.push({ until: now + 3000 + people.length * 1400, body: solid(pg), head: mk("ellipse", {}, pg) });
       },
-      read: () => ({ name: (spec.label ?? "Storefront").toUpperCase(), hint: "click to send a customer", read: `${people.length} in the queue · ${served} served` }),
+      read: () => ({ name: spec.label ?? "Storefront", hint: "Click to send a customer", read: `${people.length} in the queue, ${served} served` }),
       draw(f) {
         block(f.P, f.front, shop, bx(0, -9, 12, 9), 0, 13, 0.8, 0.7);
         block(f.P, f.front, awning, bx(11, -9.5, 15, 9.5), 10, 11.2, 0.4, 0.5);
@@ -442,7 +442,7 @@ registerProp("office", {
       read: () => {
         const now = performance.now();
         const busy = Array.from(lit).filter((t) => t > now).length;
-        return { name: (spec.label ?? "Office").toUpperCase(), hint: "click to light a floor", read: `${FLOORS} floors · ${busy} busy` };
+        return { name: spec.label ?? "Office", hint: "Click to light a floor", read: `${FLOORS} floors, ${busy} busy` };
       },
       draw(f) {
         let moving = false;

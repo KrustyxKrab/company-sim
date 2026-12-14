@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Stage } from "./scene/Stage";
 import { useStore } from "./store";
-import { CommandBar, Side, TopBar } from "./ui/Panels";
+import { Composer } from "./ui/Composer";
+import { Side } from "./ui/Panels";
+import { TopBar } from "./ui/TopBar";
 
 type Mode = "light" | "dark";
 
@@ -15,7 +17,8 @@ function useTheme(): [Mode, () => void] {
     const root = document.documentElement;
     root.classList.toggle("dark", mode === "dark");
     root.style.colorScheme = mode;
-    if (theme?.accent) root.style.setProperty("--accent", theme.accent);
+    // the pack may choose its accent; it still lands in the one token everything reads
+    if (theme?.accent) root.style.setProperty("--color-accent", theme.accent);
   }, [mode, theme?.accent]);
   return [
     mode,
@@ -33,9 +36,9 @@ export function App() {
     <div className="app">
       <TopBar mode={mode} onTheme={toggle} />
       <main className="main">
-        <section className="stage">
+        <section className="stage" aria-label="The company">
           <Stage />
-          <CommandBar />
+          <Composer />
         </section>
         <aside className="side">
           <Side />

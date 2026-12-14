@@ -30,7 +30,7 @@ export function buildLayout(teams: Team[], people: PersonInfo[]): Layout {
   const others = teams.filter((t) => t !== center && !ring.includes(t));
 
   const pos: Record<string, { x: number; z: number; angle: number }> = { [center.id]: { x: 0, z: 0, angle: 0 } };
-  const R = 6.2;
+  const R = 6.4;
   ring.forEach((t, i) => {
     const angle = (i / Math.max(1, ring.length)) * Math.PI * 2 + Math.PI / 4;
     pos[t.id] = { x: Math.cos(angle) * R, z: Math.sin(angle) * R, angle };
@@ -45,7 +45,7 @@ export function buildLayout(teams: Team[], people: PersonInfo[]): Layout {
       if (!parent) continue;
       const siblings = others.filter((o) => o.parent === t.parent && placed.has(o.id)).length;
       const angle = parent.angle + 0.55 * (siblings % 2 === 0 ? 1 : -1) * (1 + Math.floor(siblings / 2));
-      const r = Math.hypot(parent.x, parent.z) + 3.6;
+      const r = Math.hypot(parent.x, parent.z) + 3.9;
       pos[t.id] = { x: Math.cos(angle) * r, z: Math.sin(angle) * r, angle };
       placed.add(t.id);
     }
@@ -71,9 +71,9 @@ export function buildLayout(teams: Team[], people: PersonInfo[]): Layout {
   }
   const extent = Math.max(...Object.values(terraces).map((t) => Math.max(Math.abs(t.x) + t.w / 2, Math.abs(t.z) + t.d / 2)), 6);
   const size = extent * 2 + 3;
-  return { terraces, seats, gate: { x: -size / 2 + 1.2, z: size / 4 }, size };
+  // the gate stands just left of the leftmost terrace, so messages from outside travel a short way
+  const left = Object.values(terraces).reduce((a, t) => (t.x - t.w / 2 < a.x - a.w / 2 ? t : a));
+  return { terraces, seats, gate: { x: left.x - left.w / 2 - 2.2, z: left.z }, size };
 }
 
-/** Muted team palette; the one accent (orange) is reserved for user input. */
-export const TEAM_COLORS = ["#6f8fa8", "#7c9a7e", "#a08bb3", "#8f9fb7", "#9aa36d", "#7fa3a0", "#b39a7c", "#8c8fa6", "#a3807f", "#7d95a8"];
-export const ORANGE = "#ff8a3d";
+
