@@ -43,7 +43,7 @@ async function pickEmbedder(gateway: ModelGateway, log: (l: string) => void): Pr
 
 export async function createSim(o: SimOptions) {
   const log = o.log ?? (() => undefined);
-  const pack = await loadPack(o.scenario.packDir);
+  const pack = await loadPack(o.scenario.packDir, { noiseLibraries: o.scenario.noiseLibraryDirs });
   const runsDir = o.runsDir ?? path.resolve(".runs");
   const store = o.store ?? (await createStore(runsDir));
   const gateway = new ModelGateway({ mode: o.mode ?? "auto" });

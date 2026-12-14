@@ -5,6 +5,7 @@
   "type": "module",
   "bin": { "sim": "src/index.ts" },
   "dependencies": {
-    "@company-sim/engine": "workspace:*"
+    "@company-sim/engine": "workspace:*",
+    "yaml": "^2.6.1"
   }
 }

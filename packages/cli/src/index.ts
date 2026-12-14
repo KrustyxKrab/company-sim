@@ -1,19 +1,24 @@
 // sim: command line for the company simulator.
-//   sim validate <pack>
+//   sim validate <pack> [--noise-lib dir[,dir]]
+//   sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]   compile a bring-your-own noise source
 //   sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]
 //   sim chat <scenario.yaml> <person-id> [--offline|--live] [--world id]
 //   sim worlds
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
+import YAML from "yaml";
 import {
+  compileNoise,
   createSim,
   createStore,
   fmtSim,
   loadPack,
   loadScenario,
+  loadNoiseLibrary,
   mbtiType,
+  NoiseSourceError,
   PackValidationError,
   type MessagePayload,
 } from "@company-sim/engine";
@@ -36,14 +41,33 @@ const opt = (name: string) => {
 };
 const mode = (): "auto" | "offline" | "live" => (flags.has("offline") ? "offline" : flags.has("live") ? "live" : "auto");
 
+const noiseLibs = () => (opt("noise-lib") ?? "").split(/[,]/).filter(Boolean);
+
 async function validate(dir: string) {
   try {
-    const pack = await loadPack(dir);
+    const pack = await loadPack(dir, { noiseLibraries: noiseLibs() });
     console.log(`OK  ${pack.company.name} v${pack.company.version}: ${pack.people.length} people, ${pack.org.teams.length} teams, ${pack.company.topics.length} topics`);
     for (const p of pack.people) console.log(`    ${p.id.padEnd(12)} ${mbtiType(p.noise.mbti)}  ${p.tier}  ${p.role.title}`);
   } catch (err) {
     if (err instanceof PackValidationError) {
       console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+}
+
+function noise(file: string) {
+  const packDir = opt("pack");
+  const lib = loadNoiseLibrary([...(packDir ? [path.join(packDir, "noise")] : []), ...noiseLibs()]);
+  if (lib.problems.length) console.error(`noise library problems:\n- ${lib.problems.join("\n- ")}`);
+  try {
+    const profile = compileNoise(YAML.parse(readFileSync(file, "utf8")), lib.library);
+    console.log(`OK  ${mbtiType(profile.mbti)}${profile.archetype ? `  ${profile.archetype}` : ""}`);
+    console.log(YAML.stringify(profile, { lineWidth: 0 }));
+  } catch (err) {
+    if (err instanceof NoiseSourceError) {
+      console.error(`${file} invalid:\n- ${err.problems.join("\n- ")}`);
       process.exit(1);
     }
     throw err;
@@ -104,6 +128,9 @@ async function main() {
   switch (cmd) {
     case "validate":
       return validate(a ?? "packs/container-terminal");
+    case "noise":
+      if (!a) throw new Error("usage: sim noise <source.yaml> [--pack dir] [--noise-lib dir]");
+      return noise(a);
     case "run":
       if (!a) throw new Error("usage: sim run <scenario.yaml>");
       return run(a);
@@ -117,7 +144,7 @@ async function main() {
     }
     default:
       console.log(
-        "usage:\n  sim validate <pack>\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim worlds",
+        "usage:\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim worlds",
       );
   }
 }

@@ -44,6 +44,8 @@ export const ScenarioSchema = z.object({
   title: z.string(),
   /** Pack folder, relative to the manifest. */
   pack: z.string(),
+  /** Extra noise profile library folders (bring-your-own personality data), relative to the manifest. */
+  noise_libraries: z.array(z.string()).default([]),
   seed: z.union([z.string(), z.number()]).transform(String).default("1"),
   start: At.default({ day: 0, hour: 8 }),
   task: z.string().default(""),
@@ -76,7 +78,7 @@ export const ScenarioSchema = z.object({
   max_steps: z.number().int().min(1).max(5).default(3),
   concurrency: z.number().int().min(1).max(64).default(8),
 });
-export type Scenario = z.infer<typeof ScenarioSchema> & { file?: string; packDir: string };
+export type Scenario = z.infer<typeof ScenarioSchema> & { file?: string; packDir: string; noiseLibraryDirs?: string[] };
 
 export function loadScenario(file: string): Scenario {
   const raw = YAML.parse(readFileSync(file, "utf8"));
@@ -84,5 +86,11 @@ export function loadScenario(file: string): Scenario {
   if (!parsed.success) {
     throw new Error(`scenario ${file} invalid:\n- ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n- ")}`);
   }
-  return { ...parsed.data, file, packDir: path.resolve(path.dirname(file), parsed.data.pack) };
+  const base = path.dirname(file);
+  return {
+    ...parsed.data,
+    file,
+    packDir: path.resolve(base, parsed.data.pack),
+    noiseLibraryDirs: parsed.data.noise_libraries.map((d) => path.resolve(base, d)),
+  };
 }

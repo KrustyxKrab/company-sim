@@ -82,13 +82,73 @@ scenario input / news / chat / agent message
 
 | Add | Where |
 |---|---|
-| A person | `packs/<company>/people/<id>.yaml` (schema: `pack/schema.ts`), then `sim validate` |
+| A person | `packs/<company>/people/<id>.yaml` (schema: `pack/schema.ts`), then `sim validate`; or `create_employee` over MCP |
+| Your own personality data | `noise:` in a person file, or a reusable profile in `packs/<company>/noise/<id>.yaml`; see below |
 | A company | a new folder with `company.yaml`, `org.yaml`, `people/`, `instructions.md`, `skills/`, `sops/` |
 | People from ct-sim job JSONs | `pack/import-ctsim.ts`, see `scripts/build-terminal-pack.ts` |
 | A scenario | `scenarios/*.yaml` (inputs, success checks, budget, dials, runtime) |
 | A model provider | `PROVIDERS` and tier routes in `models/config.ts` (OpenAI- or Anthropic-style) |
 | An event store | implement `EventStore` (`events/store.ts`) |
 | A tool | add to `ActionSchema` + `ToolGateway.execute` with its contract and checks |
+
+## Bring your own human noise
+
+A person's `noise` no longer has to be a hand-tuned profile. It can be real personality data, which
+is compiled into the same `NoiseProfile` the engine always used (`noise/source.ts`). Existing
+profiles are valid as they are and compile to exactly themselves.
+
+| Input | Form |
+|---|---|
+| MBTI | letter type (`INTJ`, `ENFP-T`), four 0..1 strengths, or test scores toward I, N, F, P with `range: [0, 100]` |
+| Big Five | `openness, conscientiousness, extraversion, agreeableness, neuroticism` on any `range` (e.g. `[1, 5]`); MBTI is derived from it if none is given |
+| HEXACO | the six domains on any `range` |
+| Interview | `source`, trait/bias/slip estimates, `quotes` (become `voice`), `private_goal`, `evidence` per field |
+| Library profile | `profile: <id>` extends `noise/<id>.yaml` from the pack or an extra library folder |
+
+Precedence: explicit profile fields > interview > Big Five > HEXACO > MBTI hints > defaults. Every
+derived value records its origin in `provenance`, and bad input fails `sim validate` with the field
+path (`people/cfo.yaml: noise.big_five.openness: 7 is outside range [1, 5]`).
+
+```yaml
+# people/analyst.yaml (excerpt)
+noise:
+  profile: skeptical-controller     # from examples/noise, see that folder
+  interview:
+    source: intake interview 2026-12-01, consented
+    quotes: ["Where is the source for that number?"]
+  biases: { anchoring: 0.6 }         # explicit values always win
+```
+
+```bash
+pnpm sim noise examples/noise/skeptical-controller.yaml       # compile and show provenance
+pnpm sim validate packs/container-terminal --noise-lib examples/noise
+```
+
+Extra library folders go in a scenario as `noise_libraries: [../my-profiles]`, or `--noise-lib` on
+the CLI and MCP server. Keep only consented, anonymised data in shared libraries.
+
+## Editing employees over MCP
+
+`packages/mcp` is an MCP server (stdio) for a Company Pack. Employee tools take exactly the person
+schema, so what you create there is an ordinary `people/<id>.yaml` file.
+
+```bash
+pnpm mcp --pack packs/container-terminal [--noise-lib examples/noise]
+```
+
+| Tool | Does |
+|---|---|
+| `list_employees`, `get_employee` | list (filter by team or manager); one employee as written and as resolved |
+| `create_employee` | new `people/<id>.yaml`; input is the person schema 1:1 |
+| `update_employee` | partial edit (objects merge, arrays replace) or `replace: true` |
+| `delete_employee` | refused while anyone still points at the person |
+| `list_teams` | team ids an employee can join |
+| `list_noise_profiles`, `preview_noise`, `save_noise_profile` | bring-your-own noise library |
+| `validate_pack` | every problem in the pack |
+
+Every write is validated first (schema, noise compile, cross references, reporting cycles) and is
+refused with the reasons if it would add a problem; nothing is written then. For Claude Code:
+`claude mcp add company-sim -- pnpm --dir /path/to/company-sim mcp --pack packs/container-terminal`.
 
 ## Layout
 
@@ -98,11 +158,13 @@ packages/engine/src
   world/     clock, projections (reducer), kernel (scheduler, budgets, stop rule)
   routing/   digest, rule filter, score, glance
   agent/     actions + contracts, brain loop, hosts (inproc, worker), tool gateway, context builder
-  noise/     dials, MBTI, daily state, biases, slips, today card
+  noise/     dials, MBTI, daily state, biases, slips, today card, bring-your-own noise sources
   models/    gateway (tiers, fallback, breakers, retry, cache, metering), HTTP adapters, embedders
-  pack/      Company Pack schema, loader + cross-checks, org graph, ct-sim importer
+  pack/      Company Pack schema, loader + cross-checks, editor, org graph, ct-sim importer
   scenario/  manifest, report + Change Receipt
-packages/cli   sim validate | run | chat | worlds
+packages/cli   sim validate | noise | run | chat | worlds
+packages/mcp   MCP server: create, edit, list employees and noise profiles
+examples/noise             bring-your-own noise examples (Big Five + interview, 16Personalities)
 packs/container-terminal   11 people from ct-sim role data (fictional company)
 scenarios/                 outreach pilot, warning-strike news
 ```
