@@ -1,0 +1,75 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Leitung Controlling/Services",
+    "Vorordnung": "Abteilungsleitung Containercontrolling (FC)",
+    "Nachordnung": "Mitarbeiter Controlling/Services",
+    "Stellvertreterregelung": "keine",
+    "Zielsetzung der Funktion / Stelle": [
+      "Aktive Führung der zugeordneten Mitarbeiter",
+      "Sicherstellung des Berichtwesens und der Abschlüsse und der kaufmännischen Geschäftsabwicklung des TERMINAL_1 sowie der Abteilung Schwimmkrane",
+      "Unterstützung/Beratung der Führungskräfte und Mitarbeiter zu Themen des Controllings und in kaufmännischen Fragestellungen",
+      "Durchsetzung der Konzerninteressen bei betriebswirtschaftlichen Sachverhalten in allen Bereichen der Gesellschaft TERMINAL_1",
+      "Entwicklung und Umsetzung von Optimierungspotenzialen im Wertschöpfungsprozess",
+      "Ansprechpartner für die Bereiche der Holding sowie die Tochtergesellschaft TERMINAL_1"
+    ],
+    "Führungsverantwortung der Funktion / Stelle": "Disziplinarische (delegiert von TERMINAL_1 GF) und fachliche Führung der zugeordneten Mitarbeiter gem. TERMINAL_COMPANY-Führungsleitlinien",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Fachverantwortung Controlling und Unterstützung / Beratung der Führungskräfte zu Themen des Controllings und kfm. Fragestellungen",
+      "Erarbeitung, Pflege und Analyse betrieblicher und betriebswirtschaftlicher Kennzahlen",
+      "Weiterentwicklung der IT-gestützten Auswertungs- und Analysesysteme und eingesetzten Data Warehouse-Anwendungen (z.B. Chrystal Reports)",
+      "Investitions- und Projektcontrolling, Mitarbeit in den Mittelbeantragungs- und Freigabeprozessen",
+      "Durchführung von Wirtschaftlichkeitsrechnungen, Kosten und Abweichungsanalysen",
+      "Pflege des Risikomanagements der Gesellschaft",
+      "Steuerung und Erstellung von Monats-, Quartals-, und Jahresabschlüssen sowie deren Kommentierung",
+      "Mitwirkung bei der Erstellung der Unternehmensplanung, eigenverantwortliche Übernahme von Teilaspekten, unterjährige Zielverfolgung, Erstellung von Hochrechnungen",
+      "Pflege der Kostenrechnung und Rechnungslegung, Betreuung der Profit-Center und Umlagensystematik",
+      "Unterstützung der Geschäftsführung in Vertragsangelegenheiten",
+      "Mitwirkung bei der Vor- und Nachbereitung der Aufsichtsratssitzungen der Gesellschaft",
+      "Verantwortliche, eigenständige Bearbeitung von Projekten aus dem Controllingkontext",
+      "Technik-Controlling für die Werkstatt am TERMINAL_1: Zuordnung der Kostenkennzahlen zu Leistungskennzahlen, Erarbeitung und Pflege technischer Kennziffern, Schwachstellenanalysen, methodische Unterstützung der Kollegen sowie die kaufmännische Betreuung der Werkstatt einschließlich der Einbindung in das Gesamtbetriebsergebnis",
+      "Weiterführung Kostenstellenverantwortlichkeit am TERMINAL_1 für die Themen Reinigung und Kantine",
+      "Einbindung in die Xflow- und die Banffreigabestrategie am TERMINAL_1",
+      "Führen von Mitarbeitergesprächen mit den nachgeordneten Mitarbeitern im Rahmen der allgemeinen Personalführung",
+      "Jährliche Sicherheitsunterweisung der Mitarbeiter gem. BV am TERMINAL_1"
+    ],
+    "Zeitliche Funktions- / Stellenabdeckung": "Wöchentliche Arbeitszeit (Mo.-Fr.) von 40 Stunden",
+    "Abstimmung mit anderen Bereichen und Funktionen des TERMINAL_1": "Enge Abstimmung mit den Bereichen der Holding sowie den Fachabteilungen des TERMINAL_1"
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Erfolgreich abgeschlossenes Studium der Betriebswirtschaftslehre, des Wirtschaftsingenieurwesens oder einer anderen Fachrichtung mit vergleichbarer Ausrichtung",
+    "Berufserfahrung und Führungserfahrung": [
+      "Mehrjährige Berufserfahrung im Controlling in einer verantwortlichen Position",
+      "Sicherer Umgang mit internen und externen Kunden und Dienstleistern – auch in Verhandlungssituationen",
+      "Große Erfahrung mit der Optimierung und kontinuierlichen Weiterentwicklung von Controllinginstrumenten und -prozessen",
+      "Erfolgreiche direkte Führung von Mitarbeitern"
+    ],
+    "IT-Kenntnisse": [
+      "Sehr gute Kenntnisse in MS Excel, sicherer Umgang mit übrigen MS-Office Programmen",
+      "gute SAP/R3 Kenntnisse (Module FI, PM, CO, PS)"
+    ],
+    "Methoden-Kenntnisse": [
+      "Sehr gutes Verständnis für betriebswirtschaftliche Fragestellungen",
+      "Exzellente analytische und konzeptionelle Fähigkeiten",
+      "Interpretation sowie Kommentierung von wirtschaftlichen Vorgängen und Zusammenhängen im Kontext der Unternehmenstätigkeit",
+      "Gute Kenntnisse in den Bereichen:",
+      "Moderation",
+      "Gesprächsführung",
+      "Konfliktmanagement",
+      "Projektmanagement",
+      "Grundsätze ordnungsgemäßer Buchführung"
+    ],
+    "Sprach-Kenntnisse": "Gute Englischkenntnisse",
+    "Spezifische berufliche Kenntnisse": [
+      "Fundierte Kenntnisse der Geschäfts- und Umschlagsprozesse eines Containerterminals und deren kaufmännische Abwicklung",
+      "Spezifische Controlling-Kenntnisse im Konzern (Interne Leistungsverrechnung, Bildung Rückstellungen, Mittelbeantragungen, etc.)"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Führt Controlling/Services disziplinarisch und fachlich",
+    "Sichert Berichtswesen, Abschlüsse und kaufmännische Geschäftsabwicklung (inkl. Schwimmkrane)",
+    "Berät Führungskräfte zu Controlling und betriebswirtschaftlichen Kennzahlen"
+  ]
+}

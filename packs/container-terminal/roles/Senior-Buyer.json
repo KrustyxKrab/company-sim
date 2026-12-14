@@ -1,0 +1,55 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Senior Buyer",
+    "Vorordnung": "Leitung Administration",
+    "Nachordnung": "keine",
+    "Zielsetzung der Funktion / Stelle": "Steuerung und Optimierung von Beschaffungsprozessen für Waren, Dienstleistungen und Bestände unter Sicherstellung von Compliance, Versorgungssicherheit und Kosteneffizienz.",
+    "Führungsverantwortung der Funktion / Stelle": "Keine disziplinarische Führung; fachliche Anleitung interner Bedarfsträger in Beschaffungsfragen",
+    "Unternehmerische Aufgaben": "Identifikation von Einsparpotenzialen, Standardisierung von Beschaffungslösungen und Sicherung der operativen Versorgungskontinuität",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Steuerung des Beschaffungsprozesses von Bedarfsanforderung bis Bestellung",
+      "Bewertung von Anforderungen, Marktanalyse und Lieferantenauswahl",
+      "Durchführung von Sourcing-Prozessen (RFQ, Angebotsanalyse, kommerzielle Empfehlungen)",
+      "Verhandlung von Preisen und kommerziellen Konditionen",
+      "Verwaltung von Bestellungen, Rahmenverträgen und Lieferantenverträgen",
+      "Monitoring von Liefertreue und Lieferantenperformance",
+      "Analyse wiederkehrender Ausgaben und Förderung standardisierter Lösungen (Kataloge, E-Catalogues)",
+      "Pflege der Lieferantenstammdaten und Klärung von Vorgängen mit Finance/AP",
+      "Identifikation von Einsparpotenzialen und Prozessverbesserungen",
+      "Tracking von KPIs, Savings und Markttrends"
+    ],
+    "Unregelmäßig wiederkehrende bzw. bedarfsabhängige fachliche Aufgaben": "Verhandlung strategischer Verträge, Eskalationsmanagement bei Lieferschwierigkeiten sowie Mitarbeit in Procurement-Projekten",
+    "Zeitliche Funktions- / Stellenabdeckung": "Arbeitszeit gemäß betrieblichen Anforderungen",
+    "Abstimmung mit anderen Bereichen und Funktionen": "Enge Zusammenarbeit mit internen Bedarfsträgern, Finance, Accounts Payable, Logistik sowie externen Lieferanten"
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Abgeschlossenes Studium in Betriebswirtschaft, Ingenieurwesen, Finance, Supply Chain oder vergleichbar",
+    "Berufserfahrung und Führungserfahrung": "Mindestens 4 Jahre Erfahrung in Procurement, Sourcing und Einkauf einschließlich Vertragsmanagement",
+    "IT-Kenntnisse": [
+      "Sicherer Umgang mit SAP, Ariba, Coupa oder vergleichbaren Procurement-Systemen",
+      "Fortgeschrittene Excel-Kenntnisse",
+      "Erfahrung mit Reporting- und Analysetools",
+      "Sicherer Umgang mit MS Office"
+    ],
+    "Methoden-Kenntnisse": "Sourcing-Methoden, Vertrags- und Verhandlungstechnik, Spend-Analyse, Kostencontrolling, Compliance-Standards",
+    "Sprach-Kenntnisse": "Gute Englischkenntnisse in Wort und Schrift",
+    "Spezifische berufliche Kenntnisse": [
+      "Erfahrung in RFQ-Prozessen, Angebotsanalysen und Verhandlungen",
+      "Verständnis von Procurement-Prinzipien und Finanzgrundlagen",
+      "Kenntnisse in Order-Management und Invoicing",
+      "Erfahrung in Logistik, MRO oder industriellen Umfeldern von Vorteil",
+      "Hohe ethische Standards und Compliance-Bewusstsein",
+      "Stakeholder-Management und Verhandlungsstärke"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Verhandlungsstark, analytisch und ergebnisorientiert",
+    "Arbeitet integer und unter strikter Einhaltung von Compliance",
+    "Treibt Standardisierung und Effizienzgewinne im Einkauf voran",
+    "Kommuniziert klar und souverän mit internen und externen Stakeholdern",
+    "Bewahrt unter Zeitdruck und Mehrfachpriorität Überblick"
+  ]
+}

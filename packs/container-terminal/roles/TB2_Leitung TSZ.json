@@ -1,0 +1,82 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Leitung Terminalsteuerzentrale",
+    "Vorordnung": "Leitung Betrieb",
+    "Nachordnung": [
+      "Mitarbeiter Terminalsteuerzentrale",
+      "in Abstimmung mit der Disposition sowie grundsätzlich während deren Abwesenheit auch fachliche Vorordnung der Lademeister"
+    ],
+    "Stellvertreterregelung": "Stellvertretende Leitung Terminalsteuerzentrale",
+    "Zielsetzung der Funktion / Stelle": [
+      "Aktive Führung der zugeordneten Mitarbeiter",
+      "Mitwirkung bei der Sicherstellung der Verfügbarkeit der notwendigen Ressourcen und Arbeitsmittel",
+      "Abfertigungs- und Stellplatzoptimierung",
+      "Optimierung der Planungs- und Steuerungssoftware",
+      "Koordination der Großgeräte",
+      "Bewertung der operativen Kennzahlen für den eigenen Verantwortungsbereich und Einleiten von Maßnahmen",
+      "Sicherstellung einer kontinuierlichen Besetzung der TSZ gemäß der operativen Anforderungen"
+    ],
+    "Führungsverantwortung der Funktion / Stelle": "Disziplinarische und fachliche Führung der zugeordneten Mitarbeiter gem. TERMINAL_COMPANY-Führungsleitlinien",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Mitwirkung bei der Realisierung eines hohen Standards der Stellplatzoptimierung unter Berücksichtigung aller relevanten Grundlagen, wie Gerätebeschaffenheiten und -verfügbarkeiten, aller Abfertigungsplanungs- und Abfertigungssteuerdaten und individueller Absprachen",
+      "Planen von Auftragsabwicklungen anhand von Informationen zu Leistungsart/Leistungsmenge, Ladungsstrukturen und zeitlichen Prioritäten",
+      "Überwachung der Leistungsvorgaben für die Produktivität",
+      "Entscheiden über Korrekturmöglichkeiten bei SOLL-/IST – Abweichungen sowie Sicherstellen der erforderlichen Informationen bei Zielgefährdung",
+      "Abstimmung und Koordination der Arbeitsprogramme und Arbeitsunterlagen für die Lademeister mit der Ressourcenplanung und der Schiffsplanung",
+      "Koordinieren der VC’s unter Berücksichtigung der betrieblichen Anforderungen",
+      "Überwachen und ggf. generieren der Fahraufträge",
+      "Zuordnen der Containerbrücken zu den abzufertigenden Schiffen",
+      "Planung und Steuerung eines Platzganges",
+      "Änderungen der Belegung von Schiffsliegeplätzen, Abstimmung mit dem Oberhafenamt, wenn die Ressourcenplanung nicht besetzt ist",
+      "Abstimmung mit Reedereivertretern bezüglich Abfertigung, verspätete Fertigstellung, Abgangzeiten, etc.",
+      "Überprüfen der Schiff – An- und Abgangzeiten zur Gestaltung einer effektiven Auslastung und Abfertigungsplanung",
+      "Vornahme von stautechnischen Änderungen in Absprache mit den Reedereivertretern, wenn die Schiffsplanung nicht besetzt ist",
+      "Änderung der Ladesequenzen und Erstellen neuer SollArbeitsprogramme für die Schiffsabfertigung",
+      "Aufnahme, Weiterleitung und Reduzierung von Kundenbeschwerden",
+      "Erstellung von Urlaubs-, Schicht- und Freizeitplänen",
+      "Mitwirkung bei der Erstellung von Arbeitsstatistiken zur Bewertung von Produktivitätskennzahlen",
+      "Führen von Mitarbeitergesprächen mit den nachgeordneten Mitarbeitern im Rahmen der allgemeinen Personalführung"
+    ],
+    "Zeitliche Funktions- / Stellenabdeckung": [
+      "Schichtbetrieb",
+      "Anteilige Abdeckung der Disposition nachts und am Wochenende"
+    ],
+    "Abstimmung mit anderen Bereichen und Funktionen des TERMINAL_1": "Enge Abstimmung mit der Leitung Betrieb, der Ressourcenplanung, der Einteilung, den Lademeistern und der Schiffsplanung sowie externen Stellen (z. B. Kunden und Behörden)"
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": [
+      "Abgeschlossenes Studium im Bereich Hafenwirtschaft, Logistik, Nautik oder mit vergleichbaren Inhalten",
+      "Ersatzweise Ausbildung zur Fachkraft für Hafenlogistik/Seegüterkontrolleur/Hafenfacharbeiter mit fundierter Erfahrung in diesem Bereich"
+    ],
+    "Berufserfahrung und Führungserfahrung": [
+      "Erfahrung in einer verantwortlichen Position in den Bereichen Operating, Planung oder Steuerung, vorzugsweise im Umfeld Hafenwirtschaft oder Logistik",
+      "Langjährige praktische Erfahrung in dem speziellen Fachgebiet der operativen Steuerung"
+    ],
+    "IT-Kenntnisse": [
+      "Expertenwissen über die funktionale Nutzung und Bedienung der eingesetzten administrativen IT-Systeme, insbesondere Sparcs, CBS und IMP",
+      "Expertenwissen bezüglich des übergreifenden Zusammenspiels der IT-Systeme in der Abwicklung der administrativen Prozesse",
+      "Professioneller Umgang mit MS-Office, Outlook und WebAnwendungen (z.B. COAST)"
+    ],
+    "Methoden-Kenntnisse": [
+      "Gute Kenntnisse in den Bereichen:  Moderation  Gesprächsführung  Konfliktmanagement  Projektmanagement",
+      "Sichere Planungs- und Organisationsfähigkeiten",
+      "Kenntnisse in der Gestaltung und Umsetzung von Veränderungsprozessen"
+    ],
+    "Sprach-Kenntnisse": "Gute Englischkenntnisse",
+    "Spezifische berufliche Kenntnisse": [
+      "Gutes betriebswirtschaftliches Verständnis und kaufmännische Grundkenntnisse",
+      "Gute Kenntnisse im Arbeits- und Tarifrecht",
+      "Umfassende Kenntnisse der Platzbelegung und Schiffsabfertigung"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Trifft im Verantwortungsbereich schnelle, präzise Steuerungsentscheidungen und steht für sie ein",
+    "Denkt in Kennzahlen und Größenordnungen, optimiert Abläufe und priorisiert unter Zeitdruck",
+    "Führt und motiviert das TSZ-Team, überwacht Zielerreichung und eskaliert Abweichungen rechtzeitig",
+    "Hinterfragt Gewohnheiten, erkennt sinnvolle Innovationen und überzeugt Mitarbeiter von Veränderungen",
+    "Sorgt für reibungslose Zusammenarbeit an den Schnittstellen (Disposition, Schiffsplanung, Lademeister, Technik)"
+  ]
+}

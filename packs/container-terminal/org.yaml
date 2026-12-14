@@ -1,0 +1,9 @@
+teams:
+  - { id: gf, name: Geschäftsführung, lead: md, parent: null }
+  - { id: finance, name: Finanzen & Controlling, lead: cfo, parent: gf }
+  - { id: procurement, name: Einkauf, lead: procurement, parent: gf }
+  - { id: it-projects, name: Projekte & IT-Koordination, lead: it, parent: gf }
+  - { id: operations, name: Betrieb, lead: ops, parent: gf }
+  - { id: technik, name: Technik & Instandhaltung, lead: maint, parent: operations }
+  - { id: people, name: Personal, lead: hr, parent: gf }
+  - { id: commercial, name: Commercial, lead: commercial, parent: gf }

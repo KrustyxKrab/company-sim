@@ -1,0 +1,28 @@
+id: news-warning-strike
+title: Warning strike announced in the port
+pack: ../packs/container-terminal
+seed: 7
+start: { day: 1, hour: 6 }
+task: How does the company react to a news item about a warning strike on Thursday?
+inputs:
+  - at: { day: 1, hour: 7 }
+    kind: news
+    channel: press
+    from: Hamburger Abendblatt
+    title: "ver.di kündigt Warnstreik im Hamburger Hafen für Donnerstag an"
+    body: |
+      Die Gewerkschaft ver.di ruft die Beschäftigten der Hamburger Containerterminals für Donnerstag
+      zu einem 24-stündigen Warnstreik auf. Hintergrund sind die stockenden Tarifverhandlungen.
+      Reedereien rechnen mit Verspätungen von bis zu zwei Tagen.
+success:
+  - kind: woke
+    agent: hr
+    label: HR reacts
+  - kind: woke
+    agent: ops
+    label: Operations reacts
+budget:
+  max_spend_usd: 1
+  max_wakes: 80
+  max_sim_days: 3
+runtime: inproc

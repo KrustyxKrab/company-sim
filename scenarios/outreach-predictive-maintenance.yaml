@@ -1,0 +1,45 @@
+id: outreach-predictive-maintenance
+title: Cold outreach for a predictive-maintenance pilot
+pack: ../packs/container-terminal
+seed: 42
+start: { day: 0, hour: 8 }
+task: >
+  Does a cold email to the maintenance manager reach someone who can buy, and what objections
+  come up on the way? No instruction to the company: they act naturally.
+inputs:
+  - at: { day: 0, hour: 9.5 }
+    kind: email
+    channel: email
+    to: [maint]
+    from: Lena Vogt (Portlytics GmbH)
+    title: RTG-Ausfälle um 30% senken - 4-Wochen-Pilot
+    body: |
+      Sehr geehrter Herr Nowak,
+
+      wir sind Portlytics aus Hamburg und sagen Ausfälle von RTG-Kranen aus Vibrations- und
+      Stromdaten voraus. Bei einem Terminal in Rotterdam haben wir ungeplante Stillstände in
+      sechs Monaten um 30% reduziert. Wir würden gern einen 4-wöchigen Pilot an 4 RTGs machen:
+      Sensoren werden nachgerüstet, keine Anbindung an Ihr TOS nötig, Dashboard in der Cloud.
+      Pilotpreis: 24.000 EUR, bei Rollout verrechnet.
+
+      Hätten Sie nächste Woche 20 Minuten für einen Call?
+
+      Beste Grüße
+      Lena Vogt, Head of Sales, Portlytics GmbH
+success:
+  - kind: reply_to_sender
+    sender: Portlytics
+    label: Portlytics gets an answer
+  - kind: woke
+    agent: buyer
+    label: Procurement (Senior Buyer) gets involved
+  - kind: message_mentions
+    pattern: "pilot|termin|call"
+    label: Somebody discusses a pilot or a call
+budget:
+  max_spend_usd: 1.5
+  max_wakes: 120
+  max_sim_days: 5
+dials:
+  humanness: 0.6
+runtime: worker

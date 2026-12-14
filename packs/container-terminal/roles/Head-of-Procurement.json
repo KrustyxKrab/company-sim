@@ -1,0 +1,54 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Head of Procurement",
+    "Vorordnung": "Geschäftsführung",
+    "Nachordnung": "Procurement-Team",
+    "Zielsetzung der Funktion / Stelle": "Gesamtverantwortung für die Beschaffungsstrategie und -performance am Terminal sowie für die Steuerung des OPEX- und CAPEX-Spends und die Weiterentwicklung der Procurement-Organisation.",
+    "Führungsverantwortung der Funktion / Stelle": "Disziplinarische und fachliche Führung des Procurement-Teams",
+    "Unternehmerische Aufgaben": "Maximierung von P&L-Einsparungen und Cost-Improvement-Plänen sowie strategische Steuerung von Lieferantenbeziehungen und Supply Chain",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Steuerung des OPEX-Spends am Terminal und Umsetzung globaler/regionaler Procurement-Strategie",
+      "Beitrag zur Entwicklung regionaler Procurement-Strategien und Pläne",
+      "Führung des Teams in komplexen Procurement-Projekten über mehrere Funktionen",
+      "Umsetzung von Plänen zur P&L-Einsparung und Cost-Improvement",
+      "Reduktion der Durchlaufzeit von Bestellanforderung bis Lieferung",
+      "Etablierung von Compliance-Frameworks für Sourcing, Supply Chain und Vertragsprozesse",
+      "Zusammenarbeit mit Asset Maintenance zur Bestands- und Ersatzteilsteuerung",
+      "Pflege strategischer Lieferantenbeziehungen und Performance-Management (OTIF)",
+      "Konsolidierung von Spend und Synergien über Regionen hinweg",
+      "Unterstützung von CAPEX-Initiativen mit Tender-Management und Lieferantenauswahl"
+    ],
+    "Unregelmäßig wiederkehrende bzw. bedarfsabhängige fachliche Aufgaben": "Steuerung von Transformationsinitiativen, Eskalationen mit Lieferanten und Sonderbeschaffungen",
+    "Zeitliche Funktions- / Stellenabdeckung": "Arbeitszeit gemäß betrieblichen Anforderungen",
+    "Abstimmung mit anderen Bereichen und Funktionen": "Enge Zusammenarbeit mit Asset Maintenance, Operations, Finance, regionalem/globalem Procurement und externen Lieferanten"
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Hochschulabschluss in Wirtschaft, Wirtschaftsingenieurwesen oder verwandten Fachrichtungen; Master in Procurement, Supply Chain oder BWL wünschenswert",
+    "Berufserfahrung und Führungserfahrung": "Mindestens 8–10 Jahre Erfahrung in Procurement oder Supply Chain Management mit Führungsverantwortung",
+    "IT-Kenntnisse": [
+      "Sicherer Umgang mit Procurement- und ERP-Systemen",
+      "Erfahrung mit Spend-Analyse- und SRM-Tools",
+      "Office-Anwendungen für Reporting und Vertragsmanagement",
+      "Kenntnisse in Bestands- und Lagerverwaltungssystemen"
+    ],
+    "Methoden-Kenntnisse": "Strategisches Sourcing, Vertragsmanagement, Stakeholder-Steuerung und kontinuierliche Verbesserung",
+    "Sprach-Kenntnisse": "Sehr gute Englischkenntnisse in Wort und Schrift",
+    "Spezifische berufliche Kenntnisse": [
+      "OPEX- und CAPEX-Procurement im Hafenumfeld",
+      "Supplier Relationship Management und OTIF-Steuerung",
+      "Compliance, Code of Conduct und Segregation of Duties",
+      "Inventory Control und Ersatzteilstrategie",
+      "Tender- und Vergabesteuerung"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Führt Teams leistungsorientiert mit Fokus auf Entwicklung und Engagement",
+    "Verhandelt souverän mit Lieferanten und Stakeholdern",
+    "Treibt kontinuierliche Verbesserung mit Lean-Mindset voran",
+    "Verbindet kostenbewusstes Handeln mit operativer Versorgungssicherheit",
+    "Sucht aktiv Synergien über Regionen und Funktionen hinweg"
+  ]
+}

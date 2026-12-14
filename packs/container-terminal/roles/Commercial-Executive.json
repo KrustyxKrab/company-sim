@@ -1,0 +1,50 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Commercial Executive",
+    "Vorordnung": "Geschäftsführung",
+    "Nachordnung": "keine",
+    "Zielsetzung der Funktion / Stelle": "Eigenverantwortliche Vermarktung von Terminal-Produkten und -Dienstleistungen sowie Erreichung der Umsatzziele über alle Vertriebskanäle.",
+    "Führungsverantwortung der Funktion / Stelle": "keine; ggf. Coaching/Mentoring weniger erfahrener Kolleginnen und Kollegen.",
+    "Unternehmerische Aufgaben": "Identifikation, Bewertung und Verhandlung neuer Vertriebs- und Marketing-Wachstumschancen sowie Mitgestaltung der kommerziellen Strategie.",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Umsetzung der Vertriebsstrategie und Erreichung von Quartals- und Jahreszielen",
+      "Identifikation und Qualifizierung neuer Geschäftsmöglichkeiten",
+      "Eigenständige Verhandlung von Angeboten und Verträgen",
+      "Pflege bestehender Kundenbeziehungen und Ausbau von Bestandskunden",
+      "Markt- und Wettbewerbsbeobachtung als Input für die kommerzielle Strategie",
+      "Bereitstellung von Sales-Reports und Forecasts",
+      "Abstimmung mit Operations, Pricing und Finance zur Sicherstellung der Lieferfähigkeit",
+      "Coaching weniger erfahrener Kolleginnen und Kollegen"
+    ],
+    "Unregelmäßig wiederkehrende bzw. bedarfsabhängige fachliche Aufgaben": "Mitwirkung bei strategischen Projekten, Tender- und Sonderkampagnen, Repräsentation auf Branchenveranstaltungen.",
+    "Zeitliche Funktions- / Stellenabdeckung": "Arbeitszeit gemäß betrieblichen Anforderungen",
+    "Abstimmung mit anderen Bereichen und Funktionen": "Enge Abstimmung mit Operations, Pricing, Finance, Customer Service und Geschäftsführung."
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Hochschulabschluss in Betriebswirtschaft, Logistik, Außenhandel oder vergleichbarer Fachrichtung.",
+    "Berufserfahrung und Führungserfahrung": "Mehrjährige Berufserfahrung im B2B-Vertrieb, idealerweise im Hafen-, Logistik- oder Schifffahrtsumfeld.",
+    "IT-Kenntnisse": [
+      "CRM-Systeme (z. B. Salesforce)",
+      "MS Office",
+      "BI-/Reporting-Tools",
+      "Vertriebs- und Pricing-Tools"
+    ],
+    "Methoden-Kenntnisse": "Vertriebsstrategie, Verhandlungsführung, Account Management, strukturierte Pipeline-Steuerung.",
+    "Sprach-Kenntnisse": "Gute Englischkenntnisse in Wort und Schrift",
+    "Spezifische berufliche Kenntnisse": [
+      "Vertriebsprozesse und Verhandlungstechniken",
+      "Kunden- und Marktsegmentierung",
+      "Vertragsgestaltung",
+      "Kommerzielle Datenanalyse"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Ergebnis- und Kundenorientierung",
+    "Verhandlungsstärke und Souveränität",
+    "Eigeninitiative und unternehmerisches Denken",
+    "Klare Kommunikation und Stakeholder-Management"
+  ]
+}

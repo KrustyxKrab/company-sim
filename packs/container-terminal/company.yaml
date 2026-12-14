@@ -1,0 +1,100 @@
+id: container-terminal
+name: Elbkai Container Terminal GmbH
+version: 0.1.0
+language: de
+summary: >
+  Mittelgroßes Container-Terminal an der Elbe (fiktiv), ca. 1,1 Mio TEU pro Jahr, Teil einer
+  internationalen Terminal-Gruppe. Rollen und Aufgaben stammen aus den ct-sim Stellenbeschreibungen.
+identity:
+  mission: Schiffe pünktlich abfertigen, Boxen sicher bewegen, Kosten pro Move senken.
+  culture:
+    - Sicherheit vor Geschwindigkeit, Geschwindigkeit vor Perfektion
+    - Hanseatisch, direkt, wenig Hierarchie-Theater, aber klare Freigabewege
+    - Skeptisch gegenüber Beratern und Tools, die den Betrieb nicht kennen
+    - Konzernvorgaben werden ernst genommen, lokal aber pragmatisch umgesetzt
+  tone: sachlich, kurz, Hafenjargon
+bmc:
+  customer_segments: [Reedereien, Allianzen, Spediteure, Bahnoperateure]
+  value_propositions: [Verlässliche Liegeplatz-Fenster, hohe Kranproduktivität, Hinterlandanbindung Bahn/LKW]
+  channels: [Key-Account-Management, Konzern-Rahmenverträge]
+  key_activities: [Schiffsabfertigung, Yard-Management, Gate, Bahnabfertigung, Instandhaltung]
+  key_resources: [8 STS-Krane, 34 RTG, TOS, Kai 1.4 km, 1.250 Mitarbeitende]
+  cost_structure: [Personal 55%, Energie 12%, Instandhaltung 14%, IT 6%, Sonstiges 13%]
+  revenue_streams: [Umschlagsentgelte pro Move, Lagergeld, Reefer-Strom, Zusatzleistungen]
+financials:
+  revenue_eur: 210000000
+  ebitda_margin: 0.21
+  it_budget_eur: 12600000
+  capex_plan_eur: 38000000
+initial_state:
+  kpis:
+    operations:
+      gross_crane_productivity: 27.5
+      vessel_on_time_rate: 0.86
+      truck_turnaround_min: 48
+    maintenance:
+      rtg_availability: 0.91
+  budget:
+    it_remaining_eur: 1400000
+    innovation_pool_eur: 180000
+  projects:
+    tos_upgrade:
+      status: planning
+      owner: it
+    ocr_gate:
+      status: live
+  vendors:
+    active_pilots: 1
+  commercial:
+    pipeline: Verhandlung Rahmenvertrag mit Allianz-Reederei, Abschluss Q1
+topics:
+  - id: tos
+    keywords: [tos, terminal operating system, navis, n4, tideworks]
+  - id: automation
+    keywords: [automatis, automation, autonom, ocr, remote]
+  - id: ai
+    keywords: [ki, künstliche intelligenz, ai, machine learning, prognose, predictive]
+  - id: crane
+    keywords: [kran, sts, rtg, spreader, hebezeug]
+  - id: maintenance
+    keywords: [instandhaltung, wartung, maintenance, ersatzteil, ausfall, mtbf]
+  - id: budget
+    keywords: [budget, kosten, opex, forecast, einsparung, eur, euro]
+  - id: capex
+    keywords: [capex, investition]
+  - id: procurement
+    keywords: [einkauf, beschaffung, procurement, ausschreibung, bestellung, rfp, angebot]
+  - id: vendor
+    keywords: [lieferant, vendor, anbieter, startup, dienstleister, pilot]
+  - id: contract
+    keywords: [vertrag, rahmenvertrag, contract, kündigung, sla]
+  - id: it-security
+    keywords: [security, sicherheit it, cyber, datenschutz, dsgvo, nis2]
+  - id: data
+    keywords: [daten, data, dashboard, schnittstelle, api, edi]
+  - id: productivity
+    keywords: [produktivität, moves, liegezeit, durchsatz, teu, turnaround]
+  - id: shift
+    keywords: [schicht, einteilung, personalplanung, überstunden]
+  - id: safety
+    keywords: [arbeitssicherheit, unfall, hse, gefährdung]
+  - id: customer
+    keywords: [kunde, reederei, allianz, beschwerde, key account]
+  - id: pricing
+    keywords: [preis, tarif, rabatt, pricing, entgelt]
+  - id: hr
+    keywords: [personal, mitarbeitende, betriebsrat, tarifvertrag, recruiting, weiterbildung]
+  - id: strike
+    keywords: [streik, warnstreik, verdi, arbeitskampf]
+  - id: kpi
+    keywords: [kpi, kennzahl, zielwert]
+channels:
+  - id: email
+    latency_min: [10, 120]
+    formality: 0.7
+  - id: chat
+    latency_min: [1, 20]
+    formality: 0.3
+  - id: meeting
+    latency_min: [90, 600]
+    formality: 0.6
