@@ -6,6 +6,8 @@ import { useSyncExternalStore } from "react";
 import type { Clock, Hello, PersonLive, SimEvent } from "./types";
 
 export const EXTERNAL = "@outside";
+/** `selected` value for the company panel. */
+export const COMPANY = "@company";
 
 export type ComposeMode = "message" | "email" | "news";
 

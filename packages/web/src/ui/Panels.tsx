@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { agentOf, api, dayOf, describe, EXTERNAL, personName, setState, timeOf, useStore } from "../store";
+import { agentOf, api, COMPANY, dayOf, describe, EXTERNAL, personName, setState, timeOf, useStore } from "../store";
 import type { RoutingStage, SimEvent } from "../types";
 import { Personality } from "./Personality";
+import { Profile } from "./Profile";
 
 const FEED_TYPES = new Set(["input.injected", "user.chat", "message.sent", "agent.woke", "state.patched", "state.conflict", "agent.ignored", "agent.blocked", "context.requested", "profile.change_proposed", "run.degraded"]);
 
@@ -194,7 +195,7 @@ export function Person({ id }: { id: string }) {
   const live = useStore((s) => s.people[id]);
   const events = useStore((s) => s.events);
   const showThoughts = useStore((s) => s.showThoughts);
-  const [tab, setTab] = useState<"talk" | "personality">("talk");
+  const [tab, setTab] = useState<"talk" | "profile" | "personality">("talk");
   const scroller = useRef<HTMLDivElement>(null);
   const p = hello?.people.find((x) => x.id === id);
 
@@ -264,6 +265,9 @@ export function Person({ id }: { id: string }) {
         <button role="tab" aria-selected={tab === "talk"} onClick={() => setTab("talk")}>
           Conversation
         </button>
+        <button role="tab" aria-selected={tab === "profile"} onClick={() => setTab("profile")}>
+          Profile
+        </button>
         <button role="tab" aria-selected={tab === "personality"} onClick={() => setTab("personality")}>
           Personality
         </button>
@@ -271,6 +275,8 @@ export function Person({ id }: { id: string }) {
 
       {tab === "personality" ? (
         <Personality card={p.personality} />
+      ) : tab === "profile" ? (
+        <Profile sections={p.profile} />
       ) : (
         <>
           <label className="check">
@@ -301,10 +307,25 @@ export function Person({ id }: { id: string }) {
   );
 }
 
+/** The company itself: every field from the pack, with its sources. */
+export function Company() {
+  const hello = useStore((s) => s.hello);
+  if (!hello) return null;
+  return (
+    <div className="panel company">
+      <Back onClick={() => setState({ selected: null })} label="What happened" />
+      <h2>{hello.company.name}</h2>
+      <p className="muted small">What the simulation knows about the company, and where each value comes from. Click a source to see it.</p>
+      <Profile sections={hello.company.profile} />
+    </div>
+  );
+}
+
 export function Side() {
   const selected = useStore((s) => s.selected);
   const focus = useStore((s) => s.focusEvent);
   if (focus) return <Why eventId={focus} />;
+  if (selected === COMPANY) return <Company />;
   if (selected && selected !== EXTERNAL) return <Person key={selected} id={selected} />;
   return <Feed />;
 }

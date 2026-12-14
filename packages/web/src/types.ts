@@ -35,6 +35,29 @@ export interface PersonInfo {
   approval_limit_eur: number;
   working_hours: { start: number; end: number };
   personality: PersonalityCard;
+  /** Every field of the person, from the pack, with its source (engine/src/pack/fields.ts). */
+  profile: SectionView[];
+}
+
+export type FieldSourceKind = "evidence" | "prior" | "hand_written" | "default" | "placeholder";
+export interface FieldView {
+  path: string;
+  label: string;
+  value: unknown;
+  display: "text" | "list" | "number" | "money" | "share" | "hours" | "person" | "team" | "weight";
+  source: {
+    kind: FieldSourceKind;
+    confidence?: "high" | "medium" | "low";
+    method?: string;
+    why?: string;
+    evidence?: Array<{ title: string; uri?: string; kind: string }>;
+    contested?: unknown[];
+  };
+}
+export interface SectionView {
+  id: string;
+  title: string;
+  fields: FieldView[];
 }
 
 export interface PersonLive {
@@ -67,7 +90,7 @@ export interface Hello {
   world: string;
   offline: boolean;
   scenario: { id: string; title: string; task: string };
-  company: { id: string; name: string; summary: string; language: string };
+  company: { id: string; name: string; summary: string; language: string; profile: SectionView[] };
   /** The scene the engine derived from the pack (engine/src/scene/derive.ts). */
   scene: SceneSpec;
   teams: Team[];

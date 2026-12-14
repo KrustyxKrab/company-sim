@@ -17,6 +17,9 @@ import {
   type SimEvent,
   deriveScene,
   personalityCard,
+  describeCompany,
+  describePerson,
+  PackEditor,
 } from "@company-sim/engine";
 
 export interface ServerOptions {
@@ -159,13 +162,29 @@ export async function startServer(o: ServerOptions) {
     };
   }
 
+  /** The pack files as written, to tell hand-written values from defaults. */
+  function raw(): PackEditor | undefined {
+    try {
+      return new PackEditor(sim.pack.dir);
+    } catch {
+      return undefined;
+    }
+  }
+  function rawPerson(id: string): unknown {
+    try {
+      return raw()?.getEmployee(id).source;
+    } catch {
+      return undefined;
+    }
+  }
+
   function hello() {
     const pack = sim.pack;
     return {
       world: sim.worldId,
       offline: sim.gateway.offline,
       scenario: { id: o.scenario.id, title: o.scenario.title, task: o.scenario.task },
-      company: { id: pack.company.id, name: pack.company.name, summary: pack.company.summary, language: pack.company.language },
+      company: { id: pack.company.id, name: pack.company.name, summary: pack.company.summary, language: pack.company.language, profile: describeCompany(pack, raw()?.getCompany()) },
       scene: deriveScene(pack),
       teams: pack.org.teams,
       people: pack.people.map((p) => ({
@@ -181,6 +200,7 @@ export async function startServer(o: ServerOptions) {
         approval_limit_eur: p.role.approval_limit_eur,
         working_hours: p.working_hours,
         personality: personalityCard(p),
+        profile: describePerson(p, rawPerson(p.id)),
       })),
       events: recent.slice(-1500),
       clock: clock(),

@@ -1,4 +1,4 @@
-import { api, dayOf, timeOf, useStore } from "../store";
+import { api, COMPANY, dayOf, setState, timeOf, useStore } from "../store";
 
 const SPEEDS = [
   { v: 2, label: "Slow" },
@@ -41,7 +41,9 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
   return (
     <header className="topbar">
       <div className="title">
-        <span className="company">{hello.company.name}</span>
+        <button className="company link" onClick={() => setState({ selected: COMPANY, focusEvent: null })} title="What the simulation knows about the company">
+          {hello.company.name}
+        </button>
         <span className="scenario">{hello.scenario.title}</span>
       </div>
 

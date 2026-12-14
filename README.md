@@ -248,9 +248,22 @@ sources with its own tools (web, Drive, Notion, Slack, mail, calendar) and follo
 - `ingest_status`: coverage per person and field, conflicts, and what to fetch next, people with the
   most authority first. `explain_field` shows why a value is what it is; `forget_subject` erases a person.
 
-The ledger lives in `.company-sim/grounding/<company>/` (gitignored); the pack carries values and
-evidence titles only. Design and roadmap (behaviour importers, confidence-scaled ensembles,
-hindcasts): see the PR that introduced grounding.
+Mail, calendar and chat come in through the user's own model connectors (Gmail, Outlook, Calendar,
+Slack): the agent reads metadata, computes numbers (reply times, who answers whom, meeting load) and
+stores only those. The ledger lives in `.company-sim/grounding/<company>/` (gitignored); the pack
+carries values and evidence titles only.
+
+**Uncertainty.** Every run draws each numeric person value (personality, biases, slips, approval
+limit, relationships, attention) around its best estimate, with a spread set by its confidence: a
+value from a signed policy barely moves, a role prior moves a lot. Draws are seeded and logged in
+`world.started`. `start_ensemble` runs the same inputs several times; `get_ensemble_result` reports
+how often each person acted, check pass rates, and the unknowns that changed the outcome.
+`uncertainty: { scale: 0 }` in a scenario (or `uncertainty: 0` on `start_run`) uses best estimates only.
+
+**In the UI**, click the company name for every company field, or a person's Profile tab for every
+person field, each with its source (sourced, estimate, typed in, default, missing); click a source
+for the evidence and links. The panels are built from the pack (`engine/src/pack/fields.ts`), so new
+fields show up without UI changes.
 
 ## MCP native
 

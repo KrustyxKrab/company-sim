@@ -45,7 +45,7 @@ Goal: a Company Pack where every value can be traced to evidence, so simulated o
 - Methods: \`stated\` (a source says it), \`observed\` (seen in a document or photo), \`aggregated\` (computed from many items), \`inferred\` (reasoned from other facts), \`prior\` (role or industry default). Confidence 0..1 is your honest estimate; the method caps it.
 - Prefer stated over inferred. If you looked and found nothing, store that as evidence too (kind \`note\`), so nobody looks again.
 - Never claim health, religion, politics, union membership, sexuality, ethnicity or similar about a person. The server rejects it.
-- Excerpts: only the relevant sentence or two (max 280 characters). Do not paste whole emails or documents.
+- Excerpts: only the relevant sentence or two (max 280 characters). Do not paste whole emails or documents. From mail, calendar and chat store numbers only.
 - Conflicts: when sources disagree, ask the user or find a stronger source, then add a claim with \`supersedes\`.
 - Outside-in, never automate LinkedIn or similar sites: use what the user pastes or exports.
 
@@ -56,11 +56,11 @@ Goal: a Company Pack where every value can be traced to evidence, so simulated o
 2. **Company skeleton.** Website, annual report, filings (Handelsregister, Bundesanzeiger), press. Claims on subject \`company\`: name, summary, identity.mission, identity.culture, identity.tone, bmc.<key>, financials.<key>, topics, language.
 3. **Org map.** Management page, job posts ("reports to ..."), org-chart photos or whiteboards. Claims on \`team:<id>\` (name, parent, lead) and \`person:<id>\` (name, team, title, reports_to).
 4. **Roles and limits.** Job posts, role descriptions, SOPs, signature policies. \`person:<id>\`: goal, responsibilities, approval_limit_eur, role.not_allowed, role.coordination, topics.
-5. **Behaviour (inside_out).** Aggregates only, from exports: median reply time, share of unanswered vendor mail, meeting hours, who emails whom. \`relation:<a>-><b>\` weight -1..1, working_hours, attention_budget, noise.slips.delay, noise.slips.no_reply.
+5. **Behaviour (inside_out).** Use the user's own connectors (Gmail or Outlook, Google or Microsoft Calendar, Slack or Teams); this server has no importers. Read metadata, not bodies: senders, recipients, CCs, timestamps, thread lengths, meeting attendees and durations. Sample a representative window (e.g. the last 8 weeks) instead of everything. Compute the numbers yourself and store only them: one \`email_aggregate\` / \`calendar_aggregate\` / \`chat_aggregate\` evidence item per person or pair, with the figures in \`data\` (e.g. { median_reply_hours: 21, unanswered_vendor_share: 0.4, threads: 312, window: "2026-10-01..2026-11-30" }) and no message text. Then claims: \`relation:<a>-><b>\` weight -1..1 from how often and how quickly they answer each other, working_hours from first/last activity, attention_budget from meeting load, noise.slips.delay and noise.slips.no_reply from reply times and unanswered shares.
 6. **Personality.** inside_out with consent: noise.mbti (e.g. "INTJ"), noise.big_five / noise.interview via update_employee as today, or claims on noise.traits.<trait>. outside_in: \`prior\` claims from the role and culture, low confidence (0.2-0.3).
 7. **Voice and processes.** voice: the person's own published or consented quotes. Processes: \`process:<id>\` with title and steps (a list), e.g. how a vendor request is handled, who approves capex.
 8. **Compile and review.** \`compile_grounding\`. It creates the company if it does not exist yet (needs company name, summary, identity.mission and at least one team name). It keeps values a person typed by hand unless \`overwrite\` is set, and reports conflicts. Show the user the conflicts and the coverage.
-9. **Run.** Continue with scenarios and runs as usual (\`setup_status\`). \`explain_field\` answers "why is this value what it is".
+9. **Run.** Continue with scenarios as usual (\`setup_status\`). Prefer \`start_ensemble\` (5 or more runs) over a single run: values you are unsure about are drawn anew per run, and \`get_ensemble_result\` names the unknowns that changed the outcome. Ground those next. \`explain_field\` answers "why is this value what it is".
 
 Erasure: \`forget_subject { subject: "person:<id>" }\` deletes everything about a person from the ledger.
 `;

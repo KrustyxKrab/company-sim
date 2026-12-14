@@ -313,8 +313,8 @@ const WHERE: Record<string, { outside_in: string; inside_out: string }> = {
   "role.responsibilities": { outside_in: "job posts for the role", inside_out: "role descriptions, SOPs" },
   "role.approval_limit_eur": { outside_in: "procurement policy if public, else an industry prior", inside_out: "signature policy (Unterschriftenregelung), procurement SOP" },
   "subscriptions.topics": { outside_in: "the person's own public talks and posts", inside_out: "channels they are in, meetings they attend" },
-  working_hours: { outside_in: "role prior", inside_out: "calendar export (aggregates)" },
-  relationships: { outside_in: "role prior", inside_out: "email and chat graph (aggregates)" },
+  working_hours: { outside_in: "role prior", inside_out: "the user's calendar connector: first and last activity per day (numbers only)" },
+  relationships: { outside_in: "role prior", inside_out: "the user's mail and chat connectors: who answers whom and how fast (metadata, numbers only)" },
   "noise.mbti": { outside_in: "role and culture prior only", inside_out: "personality test or interview, with consent" },
   "noise.voice": { outside_in: "the person's own published quotes", inside_out: "interview quotes, consented message excerpts" },
 };

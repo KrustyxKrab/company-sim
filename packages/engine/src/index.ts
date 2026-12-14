@@ -41,3 +41,4 @@ export * from "./grounding/resolve.ts";
 export * from "./grounding/compile.ts";
 export * from "./noise/card.ts";
 export * from "./grounding/uncertainty.ts";
+export * from "./pack/fields.ts";
