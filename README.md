@@ -5,8 +5,9 @@ company state, decides cheaply whether a change concerns them, and only then spe
 think, talk or act. A company is data (a Company Pack), not code, so new people and companies are
 added by writing files.
 
-This is v1 of the **headless core**. The isometric UI (Watch and Talk) and Test mode with forked
-runs come next, on top of the same event log.
+v1 has the **headless core** and the **Watch & Talk UI**: an isometric view of the company you can
+watch, steer from a command bar, and question person by person. Test mode with forked runs comes
+next, on top of the same event log.
 
 ## Quick start
 
@@ -15,7 +16,8 @@ pnpm install
 pnpm sim validate packs/container-terminal
 pnpm sim run scenarios/outreach-predictive-maintenance.yaml          # live if a key is set, else offline
 pnpm sim run scenarios/news-warning-strike.yaml --offline --runtime inproc
-pnpm sim chat scenarios/outreach-predictive-maintenance.yaml cfo     # talk to one person
+pnpm sim chat scenarios/outreach-predictive-maintenance.yaml cfo     # talk to one person (terminal)
+pnpm serve scenarios/outreach-predictive-maintenance.yaml            # Watch & Talk UI on http://localhost:4173
 pnpm test
 ```
 
@@ -78,6 +80,29 @@ scenario input / news / chat / agent message
 - **Budgets**: `max_spend_usd`, `max_wakes`, `max_sim_days`, `max_wall_seconds`; at 80% of spend,
   wakes drop one tier and the run logs `run.degraded`.
 
+## Watch & Talk UI
+
+`pnpm serve <scenario.yaml> [--speed 6] [--offline]` builds the web app and runs the world at a
+paced speed (simulated minutes per real second), streaming events over WebSocket. The browser
+holds no simulation state.
+
+- **The diorama**: one terrace per team, laid out from the org chart (any pack gets its own tile).
+  Terrace height is workload, terrace light is team mood (cool to warm), a tremble means stress.
+  Pawns are dim when asleep, pulse when glancing, light up with a thought bubble when acting, and
+  turn grey when away. Messages fly as parcels; paths between teams thicken with traffic; news
+  rolls in as a front. **Orange** marks anything caused by your input.
+- **Watch**: play, pause, 2x to 60x, "skip quiet" fast-forwards stretches where nobody has
+  anything to react to; a caption says what is happening; the side panel lists what happened.
+- **Why**: click any feed item, caption or parcel to see who noticed the event, who glanced, who
+  acted, the reasons they gave, what caused it and what it led to.
+- **Talk**: click a pawn for their profile, mood, memory and a chat; toggle "show what they
+  think" to see their private thoughts next to what they say.
+- **Command bar**: `@cfo question` chats with a person, `email procurement, it: from Lena Vogt:
+  subject | text` delivers an email, `news: headline | text` publishes news to everyone.
+
+For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-sim/web dev`
+(Vite on :5173, proxied to the sim server on :4173).
+
 ## Extending
 
 | Add | Where |
@@ -102,16 +127,19 @@ packages/engine/src
   models/    gateway (tiers, fallback, breakers, retry, cache, metering), HTTP adapters, embedders
   pack/      Company Pack schema, loader + cross-checks, org graph, ct-sim importer
   scenario/  manifest, report + Change Receipt
-packages/cli   sim validate | run | chat | worlds
+packages/server  live world: paced kernel, WebSocket event stream, chat/inject/control API
+packages/web     Vite + React Three Fiber isometric UI (Watch, Why, Talk, command bar)
+packages/cli     sim validate | run | chat | serve | worlds
 packs/container-terminal   11 people from ct-sim role data (fictional company)
 scenarios/                 outreach pilot, warning-strike news
 ```
 
 ## Status and next steps
 
-- Done: headless core, container-terminal pack, two scenarios, offline mode, 24 tests.
+- Done: headless core, container-terminal pack, two scenarios, offline mode, Watch & Talk UI, 27 tests.
 - Not yet verified: live model calls (needs an OpenCode Zen key), the Postgres store against a
   real database.
-- Next: isometric UI (Watch, Talk) streaming projections over WebSocket; Test mode with forked
-  runs and side-by-side reports; T3 evaluator narrative; MCP pack server; world feeds.
+- Next: Test mode (drag an input onto a person or team, run N forks, side-by-side outcomes);
+  director camera and report-as-replay; Build mode; T3 evaluator narrative; MCP pack server;
+  world feeds.
 - v1 assumes a single user (no accounts or multi-tenancy).

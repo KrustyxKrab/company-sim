@@ -40,6 +40,8 @@ export interface KernelOptions {
   host: AgentHost;
   weights?: ScoreWeights;
   log?: (line: string) => void;
+  /** Called for every committed event (live UIs subscribe here). */
+  onEvent?: (e: SimEvent) => void;
 }
 
 export interface RunStats {
@@ -111,6 +113,7 @@ export class WorldKernel {
     const out = await this.o.store.append(this.o.worldId, events);
     for (const e of out) {
       apply(this.state, e);
+      this.o.onEvent?.(e);
       if (ROUTABLE.has(e.type)) {
         const deliverAt = (e.payload as { deliver_at?: number }).deliver_at;
         this.schedule({ at: Math.max(e.ts_sim, deliverAt ?? e.ts_sim), kind: "route", eventId: e.id });
@@ -239,24 +242,60 @@ export class WorldKernel {
         this.stats.stopReason = "max jobs";
         break;
       }
-      // Take every job due at this minute; routes and inputs first (sequential), then wakes in parallel.
-      const batch: Job[] = [];
-      while (this.queue.length && this.queue[0]!.at === at) batch.push(this.queue.shift()!);
-      this.state.now = Math.max(this.state.now, at);
-      processed += batch.length;
-
-      for (const j of batch) {
-        if (j.kind === "day") await this.startDay(j.day, j.at);
-        else if (j.kind === "input") await this.emit([this.injectInput(this.o.scenario.inputs[j.index]!, j.at)]);
-        else if (j.kind === "route") await this.routeJob(j);
-        else if (j.kind === "digest") await this.digestJob(j.agent);
-      }
-      const wakes = batch.filter((j): j is Extract<Job, { kind: "wake" }> => j.kind === "wake");
-      if (wakes.length) await this.runWakes(wakes);
-      await this.checkDegrade();
+      processed += await this.processBatch();
     }
     if (!this.stats.stopReason) this.stats.stopReason = "queue empty";
     return this.stats;
+  }
+
+  /** Process every job due at the earliest scheduled minute. Returns the number of jobs. */
+  private async processBatch(): Promise<number> {
+    const at = this.queue[0]!.at;
+    // Routes and inputs first (sequential), then wakes in parallel.
+    const batch: Job[] = [];
+    while (this.queue.length && this.queue[0]!.at === at) batch.push(this.queue.shift()!);
+    this.state.now = Math.max(this.state.now, at);
+    for (const j of batch) {
+      if (j.kind === "day") await this.startDay(j.day, j.at);
+      else if (j.kind === "input") await this.emit([this.injectInput(this.o.scenario.inputs[j.index]!, j.at)]);
+      else if (j.kind === "route") await this.routeJob(j);
+      else if (j.kind === "digest") await this.digestJob(j.agent);
+    }
+    const wakes = batch.filter((j): j is Extract<Job, { kind: "wake" }> => j.kind === "wake");
+    if (wakes.length) await this.runWakes(wakes);
+    await this.checkDegrade();
+    return batch.length;
+  }
+
+  /** Earliest scheduled job time, or null. */
+  nextJobAt(): number | null {
+    return this.queue[0]?.at ?? null;
+  }
+
+  /** Earliest time with something to react to (route, wake, input), or null. */
+  nextLiveAt(): number | null {
+    const j = this.queue.find((q) => q.kind === "route" || q.kind === "wake" || q.kind === "input");
+    return j?.at ?? null;
+  }
+
+  /**
+   * Paced mode (Watch): process everything due up to `t`, then move the clock to `t`.
+   * Budgets still apply; returns a stop reason when the run must end.
+   */
+  async runUntil(t: number): Promise<string | null> {
+    while (this.queue.length && this.queue[0]!.at <= t) {
+      const over = this.budgetExceeded();
+      if (over) return (this.stats.stopReason = over);
+      await this.processBatch();
+    }
+    this.state.now = Math.max(this.state.now, t);
+    return null;
+  }
+
+  /** Talk mode without blocking: the reply arrives later as a message to external:user. */
+  async say(agent: string, text: string): Promise<SimEvent> {
+    const [e] = await this.emit([{ type: EventTypes.userChat, ts_sim: this.state.now, source: "user", channel: "chat", audience: [agent], payload: { body: text } }]);
+    return e!;
   }
 
   private anyDigestPending(): boolean {
