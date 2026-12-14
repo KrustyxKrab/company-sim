@@ -12,6 +12,8 @@ import { CompanySchema, PackEditError, PackEditor, scaffoldPack, type NewCompany
 export interface WorkspaceState {
   active?: string;
   hosting?: { target: string; chosen_at: string; files: string[] };
+  /** Company id being grounded (set_grounding_policy). */
+  grounding_target?: string;
 }
 
 export interface WorkspaceOptions extends PackLoadOptions {

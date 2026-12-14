@@ -6,6 +6,7 @@ const instructions = `Company simulator: test an idea, product or contact agains
 First time or unsure what to do: call setup_status and follow its next step (or use the \`setup\` prompt). It walks through creating the company and people, a first scenario and run, the UI and hosting.
 Workflow: list_scenarios -> start_run (optionally with your own inputs) -> run_status until finished -> get_result (structured, with "what to change" signals citing event ids) or get_report (markdown); read_events for detail; compare_runs to pick between variants of an input; chat_employee to talk to one person.
 Model calls: models=byok uses the server's key; models=sampling uses your model via MCP sampling; models=client makes you the model: call pending_turns, answer each turn in character with the exact JSON it asks for via answer_turns, and repeat until run_status is no longer running. Never invent results: everything is in the event log.
+Copy a real company (grounding): read company-sim://playbook or use the ground_company prompt; set_grounding_policy -> add_evidence -> add_claims -> compile_grounding, with ingest_status for what to fetch next and explain_field for why a value is what it is. Every value then carries its evidence and confidence.
 Company data: list_employees, get_employee, create_employee, update_employee (person schema 1:1), noise profiles from real personality data via preview_noise/save_noise_profile, validate_pack.`;
 
 const markdown = `# Company simulator over MCP
@@ -21,6 +22,10 @@ Call \`setup_status\`: it lists every setup step (company, people, personality, 
 - \`create_employee\` / \`update_employee\`: fields are the person schema 1:1
 - Personality: \`noise\` takes MBTI ("INTJ", or test percentages with range [0, 100]), Big Five or HEXACO scores with their range, interview estimates with quotes; \`preview_noise\` shows the compiled profile, \`save_noise_profile\` stores a reusable one
 - \`validate_pack\` before a run
+
+## 1b. Copy a real company instead of typing it
+Read \`company-sim://playbook\` (or use the \`ground_company\` prompt). You collect sources with your own tools; the server keeps an evidence ledger, enforces the privacy policy and compiles claims into the company with grounding per field:
+\`set_grounding_policy\` (outside_in or inside_out) -> \`add_evidence\` -> \`add_claims\` -> \`compile_grounding\` -> \`ingest_status\` (coverage, conflicts, what to fetch next). \`explain_field\` shows why a value is what it is; \`forget_subject\` erases a person.
 
 ## 2. Run
 - \`list_scenarios\`, then \`start_run { scenario, models, inputs? }\`

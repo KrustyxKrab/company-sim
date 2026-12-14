@@ -226,6 +226,32 @@ pnpm sim validate packs/container-terminal --noise-lib examples/noise
 Extra library folders go in a scenario as `noise_libraries: [../my-profiles]`, or `--noise-lib` on
 the CLI and MCP server. Keep only consented, anonymised data in shared libraries.
 
+## Copy a real company (grounding)
+
+Typing a company in gives a plausible company; grounding it in evidence gives *the* company. Say
+*"Copy <company> into the simulator"* or use the `ground_company` prompt: your AI client reads
+sources with its own tools (web, Drive, Notion, Slack, mail, calendar) and follows
+`company-sim://playbook`. The server keeps an evidence ledger and compiles it into the pack:
+
+- `set_grounding_policy`: which company, and the mode. `outside_in` (a prospect or partner seen from
+  outside) takes public sources only and models people's personality from role priors, never from
+  their personal traces. `inside_out` (your own company) takes internal sources; email, calendar and
+  chat aggregates need a works agreement or each person's consent, and names are pseudonymised.
+- `add_evidence`: source items with kind, URI, lawful basis and a short excerpt (max 280
+  characters). The privacy gate rejects what the policy does not allow and special categories
+  (health, religion, politics, union membership, ...).
+- `add_claims`: one fact each, on `company`, `team:<id>`, `person:<id>`, `relation:<a>-><b>` or
+  `process:<id>`, with method (stated, observed, aggregated, inferred, prior), confidence and evidence ids.
+- `compile_grounding`: resolves claims (stated beats inferred beats priors, agreeing sources add up,
+  close disagreements become conflicts) and writes the pack with a `grounding` record per field. It
+  creates the company if needed and keeps values a person typed by hand unless `overwrite` is set.
+- `ingest_status`: coverage per person and field, conflicts, and what to fetch next, people with the
+  most authority first. `explain_field` shows why a value is what it is; `forget_subject` erases a person.
+
+The ledger lives in `.company-sim/grounding/<company>/` (gitignored); the pack carries values and
+evidence titles only. Design and roadmap (behaviour importers, confidence-scaled ensembles,
+hindcasts): see the PR that introduced grounding.
+
 ## MCP native
 
 The whole simulator is an MCP server (`packages/mcp`, stdio). An AI client can shape the company,

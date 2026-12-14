@@ -86,8 +86,8 @@ export async function setupStatus(ws: Workspace, runs: RunManager): Promise<{ st
     done: !!dir,
     detail: dir
       ? `Active: ${path.basename(dir)}.`
-      : `${companies.length ? `Available: ${companies.map((c) => c.id).join(", ")} (container-terminal is a demo). ` : ""}Ask the user about their company (name, what it does, mission, culture, teams, key numbers, topics people care about) and create it.`,
-    tools: ["create_company", "select_company", "list_companies"],
+      : `${companies.length ? `Available: ${companies.map((c) => c.id).join(", ")} (container-terminal is a demo). ` : ""}Ask the user about their company (name, what it does, mission, culture, teams, key numbers, topics people care about) and create it, or copy a real company from evidence with the grounding playbook (company-sim://playbook).`,
+    tools: ["create_company", "select_company", "list_companies", "set_grounding_policy"],
   });
 
   if (dir) {

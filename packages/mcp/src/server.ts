@@ -17,6 +17,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
 import { RunManager } from "./runs.ts";
+import { registerGroundingTools } from "./grounding.ts";
 import { GUIDE } from "./guide.ts";
 import { Workspace, type WorkspaceOptions } from "./workspace.ts";
 import { registerSetupTools } from "./setup.ts";
@@ -62,6 +63,7 @@ export function createSimServer(opts: ServerOptions = {}, shared?: Shared): McpS
   registerSimTools(server, runs, ws.scenariosDir);
   registerSetupTools(server, ws, runs);
   registerGuide(server);
+  registerGroundingTools(server, ws);
 
   server.registerTool(
     "list_employees",
@@ -94,7 +96,7 @@ export function createSimServer(opts: ServerOptions = {}, shared?: Shared): McpS
         "working_hours, attention_budget, tier, relationships, state_scope, noise. The team must exist (see list_teams) and every " +
         "referenced person must exist. Nothing is written if the pack would become invalid. " +
         NOISE_HELP,
-      inputSchema: PersonFileSchema.shape,
+      inputSchema: PersonFileSchema.omit({ grounding: true }).shape,
     },
     async (person) => guard(() => ({ created: ws.editor().createEmployee(person), file: `people/${person.id}.yaml` })),
   );

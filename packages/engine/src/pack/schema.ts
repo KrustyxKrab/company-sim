@@ -3,6 +3,7 @@
 // cross-reference checks before anything else touches the pack.
 
 import { z } from "zod";
+import { FieldGroundingSchema } from "../grounding/schema.ts";
 
 const Unit = z.number().min(0).max(1);
 
@@ -124,6 +125,8 @@ export const PersonSchema = z.object({
   /** Writable state paths (glob prefix). */
   state_scope: z.array(z.string()).default([]),
   noise: NoiseProfileSchema,
+  /** What each field is grounded on (field path -> evidence), written by compile_grounding. */
+  grounding: z.record(FieldGroundingSchema).default({}),
 });
 export type Person = z.infer<typeof PersonSchema>;
 
@@ -207,6 +210,8 @@ export const CompanySchema = z.object({
     )
     .default([]),
   scene: SceneSchema.default({}),
+  /** What each field is grounded on (field path, or team:<id>.<field>, -> evidence), written by compile_grounding. */
+  grounding: z.record(FieldGroundingSchema).default({}),
 });
 export type Company = z.infer<typeof CompanySchema>;
 export type Topic = Company["topics"][number];

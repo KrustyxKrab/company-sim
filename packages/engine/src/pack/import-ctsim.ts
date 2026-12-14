@@ -66,6 +66,7 @@ export function importCtSimJob(spec: ImportSpec, seed: string): Person {
     tier: spec.tier ?? "T2",
     relationships: {},
     state_scope: spec.state_scope ?? [],
+    grounding: {},
     noise: {
       archetype: undefined,
       mbti: { introversion: r2(mbti.introversion), intuition: r2(mbti.intuition), feeling: r2(mbti.feeling), perceiving: r2(mbti.perceiving) },
