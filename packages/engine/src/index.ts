@@ -32,3 +32,4 @@ export * from "./world/kernel.ts";
 export * from "./scenario/manifest.ts";
 export * from "./scenario/report.ts";
 export * from "./sim.ts";
+export * from "./scene/derive.ts";

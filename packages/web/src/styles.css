@@ -1,0 +1,125 @@
+/* Tokens in the shadcn shape, so a host app can map its own. The hairline
+   figures read --hairline-*, which point here. Orange (--accent) is the only
+   colour: your input and everything it caused. */
+:root {
+  --background: #ffffff;
+  --foreground: #232327;
+  --muted: #f5f5f6;
+  --muted-foreground: #74747c;
+  --border: #e4e4e8;
+  --accent: #ff6a1a;
+  --ok: #3f8f55;
+  --warn: #c2413a;
+  --hairline-plate: var(--background);
+  --hairline-hi: var(--foreground);
+  --hairline-edge: #a4a4ac;
+  --hairline-mid: #c3c3c9;
+  --hairline-lo: #e0e0e4;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--foreground);
+  background: var(--background);
+}
+:root.dark {
+  --background: #08090a;
+  --foreground: #d0d6e0;
+  --muted: #121316;
+  --muted-foreground: #7c7f88;
+  --border: #212226;
+  --ok: #7cc08c;
+  --warn: #f08a7a;
+  --hairline-edge: #5b5d64;
+  --hairline-mid: #3e3e44;
+  --hairline-lo: #29292d;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+.main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+.stage { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: 0; border-right: 1px solid var(--border); }
+
+/* ---------- the plate ---------- */
+.plate { position: relative; min-height: 0; overflow: hidden; }
+.scene { position: absolute; inset: 0; aspect-ratio: auto; touch-action: none; cursor: default; }
+.scene text { font-family: var(--mono); font-size: 9px; letter-spacing: 0.08em; fill: var(--hairline-edge); stroke: none; pointer-events: none; user-select: none; }
+.scene text.layer { fill: var(--foreground); }
+.scene text.name { fill: var(--foreground); text-transform: none; letter-spacing: 0.02em; font-size: 10px; }
+.scene .acc { stroke: var(--accent); }
+.scene .dot.acc { fill: var(--accent); }
+.scene .layer path, .scene .layer ellipse { transition: none; }
+.corner {
+  position: absolute; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted-foreground); pointer-events: none; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.corner.tl { top: 16px; left: 18px; display: flex; flex-direction: column; gap: 2px; text-transform: none; letter-spacing: 0; font-family: inherit; }
+.corner.tl .area { font-size: 14px; color: var(--foreground); }
+.corner.tl .sub { font-size: 11px; }
+.corner.tr { top: 18px; right: 18px; color: var(--foreground); }
+.corner.bl { bottom: 14px; left: 18px; }
+.corner.br { bottom: 14px; right: 18px; text-align: right; color: var(--foreground); text-transform: none; letter-spacing: 0.02em; }
+.corner.br.live { pointer-events: auto; cursor: pointer; border-bottom: 1px dashed var(--hairline-edge); }
+.corner.br.live:hover { color: var(--accent); }
+
+/* ---------- top bar ---------- */
+.topbar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.brand .company { font-weight: 600; font-size: 14px; }
+.brand .scenario { color: var(--muted-foreground); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.badge { border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; font-size: 11px; font-family: var(--mono); }
+.clock { display: flex; gap: 4px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 3px 6px; }
+.clock .time { font-family: var(--mono); font-size: 12px; min-width: 112px; text-align: center; }
+.icon { width: 24px; height: 24px; border-radius: 6px; font-size: 10px; }
+.icon:hover { background: var(--muted); }
+.chip { font-size: 11px; font-family: var(--mono); padding: 3px 7px; border-radius: 6px; color: var(--muted-foreground); }
+.chip:hover { color: var(--foreground); }
+.chip.on { color: var(--foreground); background: var(--muted); }
+.chip.theme { margin-left: auto; border: 1px solid var(--border); }
+.meter { display: flex; gap: 12px; font-size: 11px; font-family: var(--mono); color: var(--muted-foreground); }
+.warn { color: var(--warn); }
+.ok { color: var(--ok); }
+
+/* ---------- command bar ---------- */
+.commandbar { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); }
+.commandbar input { flex: 1; height: 38px; background: var(--background); border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); padding: 0 12px; font: inherit; font-size: 13px; }
+.commandbar input:focus, .talk textarea:focus { outline: 1px solid var(--accent); border-color: transparent; }
+.commandbar button, .talk button { height: 38px; padding: 0 14px; border-radius: 8px; background: var(--foreground); color: var(--background); font-size: 13px; }
+
+/* ---------- side panel ---------- */
+.side { overflow: auto; background: var(--background); }
+.panel { padding: 16px; display: flex; flex-direction: column; gap: 8px; min-height: 100%; }
+.panel-title { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); display: flex; gap: 10px; }
+.empty { display: flex; flex-direction: column; gap: 8px; }
+.figure { width: 100%; max-width: 300px; margin: 0 auto; }
+.small-figure { max-width: 180px; margin: 0; }
+.feed-item { text-align: left; display: flex; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 6px; line-height: 1.35; border-left: 2px solid transparent; }
+.feed-item:hover { background: var(--muted); }
+.feed-item .t { color: var(--muted-foreground); font-family: var(--mono); white-space: nowrap; font-size: 11px; padding-top: 1px; }
+.feed-item.orange { border-left-color: var(--accent); }
+.muted { color: var(--muted-foreground); }
+.small { font-size: 12px; }
+.link { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--hairline-mid); text-underline-offset: 3px; text-align: left; }
+.link:hover { text-decoration-color: var(--accent); }
+.why-head { font-size: 15px; font-weight: 600; }
+blockquote { margin: 4px 0; padding: 8px 10px; border-left: 2px solid var(--border); white-space: pre-wrap; font-size: 13px; background: var(--muted); border-radius: 4px; }
+.subhead { margin-top: 10px; font-family: var(--mono); font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.08em; }
+table.stages { border-collapse: collapse; font-size: 13px; }
+table.stages td { padding: 4px 6px 4px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+table.stages tr.act .outcome { color: var(--accent); font-weight: 600; }
+.outcome { white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.person .role { font-weight: 600; }
+.vitals { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; font-size: 12px; color: var(--muted-foreground); }
+.vitals > div:last-child { grid-column: 1 / -1; }
+.bar { display: inline-block; width: 56px; height: 4px; background: var(--hairline-lo); border-radius: 2px; vertical-align: middle; margin-left: 4px; }
+.bar > span { display: block; height: 100%; background: var(--foreground); border-radius: 2px; }
+.toggle { font-size: 12px; color: var(--muted-foreground); display: flex; gap: 6px; align-items: center; }
+.convo { flex: 1; min-height: 200px; max-height: 46vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+.msg { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; white-space: pre-wrap; cursor: pointer; }
+.msg .meta { font-family: var(--mono); font-size: 10px; color: var(--muted-foreground); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.06em; }
+.msg.mine { align-self: flex-end; border-color: var(--accent); }
+.msg.thought { font-style: italic; color: var(--muted-foreground); border-style: dashed; }
+.talk { display: flex; gap: 8px; }
+.talk textarea { flex: 1; min-height: 56px; resize: vertical; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font: inherit; font-size: 13px; }
+.memory summary { cursor: pointer; font-size: 12px; color: var(--muted-foreground); }
+.memory > div { margin: 4px 0; }
+.typing { font-style: italic; }

@@ -330,7 +330,7 @@ export function registerSetupTools(server: McpServer, ws: Workspace, runs: RunMa
           buildLog = `${r.stdout ?? ""}${r.stderr ?? ""}`.slice(-1500);
           built = r.status === 0 && existsSync(webDist(ws));
         }
-        const scenario = scenariosFor(ws, dir)[0]?.id ?? "<scenario>";
+        const scenario = scenariosFor(ws, dir)[0]?.file ?? "scenarios/<scenario>.yaml";
         return {
           available: true,
           scene,

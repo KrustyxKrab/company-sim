@@ -3,6 +3,7 @@
 //   sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]   compile a bring-your-own noise source
 //   sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]
 //   sim chat <scenario.yaml> <person-id> [--offline|--live] [--world id]
+//   sim serve <scenario.yaml> [--port 4173] [--speed 6]   (Watch & Talk UI)
 //   sim worlds
 //   sim init                      how to connect your AI client to the MCP server
 
@@ -10,6 +11,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import YAML from "yaml";
+import { fileURLToPath } from "node:url";
+import { startServer } from "@company-sim/server";
 import {
   compileNoise,
   createSim,
@@ -163,6 +166,19 @@ async function main() {
     case "chat":
       if (!a || !b) throw new Error("usage: sim chat <scenario.yaml> <person-id>");
       return chat(a, b);
+    case "serve": {
+      if (!a) throw new Error("usage: sim serve <scenario.yaml> [--port 4173] [--speed 6]");
+      const staticDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
+      await startServer({
+        scenario: loadScenario(a),
+        port: Number(opt("port") ?? 4173),
+        speed: Number(opt("speed") ?? 6),
+        mode: mode(),
+        runtime: opt("runtime") as "inproc" | "worker" | undefined,
+        staticDir,
+      });
+      return;
+    }
     case "init":
       return init();
     case "worlds": {
@@ -172,7 +188,7 @@ async function main() {
     }
     default:
       console.log(
-        "usage:\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim worlds\n  sim init",
+        "usage:\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim serve <scenario.yaml> [--port 4173] [--speed 6] [--offline|--live]\n  sim worlds\n  sim init",
       );
   }
 }

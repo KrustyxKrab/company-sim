@@ -5,8 +5,9 @@ company state, decides cheaply whether a change concerns them, and only then spe
 think, talk or act. A company is data (a Company Pack), not code, so new people and companies are
 added by writing files.
 
-This is v1 of the **headless core**. The isometric UI (Watch and Talk) and Test mode with forked
-runs come next, on top of the same event log.
+v1 has the **headless core** and the **Watch & Talk UI**: an isometric view of the company you can
+watch, steer from a command bar, and question person by person. Test mode with forked runs comes
+next, on top of the same event log.
 
 ## Quick start: out of the box
 
@@ -38,7 +39,8 @@ pnpm install
 pnpm sim validate packs/container-terminal
 pnpm sim run scenarios/outreach-predictive-maintenance.yaml          # live if a key is set, else offline
 pnpm sim run scenarios/news-warning-strike.yaml --offline --runtime inproc
-pnpm sim chat scenarios/outreach-predictive-maintenance.yaml cfo     # talk to one person
+pnpm sim chat scenarios/outreach-predictive-maintenance.yaml cfo     # talk to one person (terminal)
+pnpm serve scenarios/outreach-predictive-maintenance.yaml            # Watch & Talk UI on http://localhost:4173
 pnpm test
 ```
 
@@ -101,6 +103,57 @@ scenario input / news / chat / agent message
   seed, same run (inproc and worker give identical logs, tested).
 - **Budgets**: `max_spend_usd`, `max_wakes`, `max_sim_days`, `max_wall_seconds`; at 80% of spend,
   wakes drop one tier and the run logs `run.degraded`.
+
+## Watch & Talk UI
+
+`pnpm serve <scenario.yaml> [--speed 6] [--offline]` builds the web app and runs the world at a
+paced speed (simulated minutes per real second), streaming events over WebSocket. The browser
+holds no simulation state.
+
+- **The plate**: line art in the [hairline](https://github.com/lucasmarkes/hairline) style, one
+  svg, painted back to front, light or dark. One terrace per team, laid out from the org chart.
+  Terrace height is workload. **Hover a terrace** and it opens into layers: people, load, mood,
+  open threads (click to keep it open). People lift and show "…" when acting, ripple when
+  glancing, and fade when away. Messages fly as parcels; paths between teams darken with traffic;
+  news sweeps across as a front. **Orange** is the only colour: your input and what it caused.
+- **Corners**: top left the area, top right what is under the pointer, bottom left what you can
+  do there, bottom right the live read-out, or the latest event (click it for its Why).
+- **Props**: figures for the company's trade (a container crane, stacks, server racks, a
+  production line, ...), placed beside the team they belong to. They play when their topics come
+  up; click one to play it by hand. Drag pans, the wheel zooms, a double click resets.
+- **Watch**: play, pause, 2x to 60x, "skip quiet" fast-forwards stretches where nobody has
+  anything to react to; a caption says what is happening; the side panel lists what happened.
+- **Why**: click any feed item, caption or parcel to see who noticed the event, who glanced, who
+  acted, the reasons they gave, what caused it and what it led to.
+- **Talk**: click a pawn for their profile, mood, memory and a chat; toggle "show what they
+  think" to see their private thoughts next to what they say.
+- **Command bar**: `@cfo question` chats with a person, `email procurement, it: from Lena Vogt:
+  subject | text` delivers an email, `news: headline | text` publishes news to everyone.
+
+### Generative scenes
+
+The UI is one static app. Nothing is drawn per company: `deriveScene(pack)` in
+`engine/src/scene/derive.ts` turns any Company Pack into a scene spec by rule (teams to terraces,
+people to figures, topic keywords to props from a fixed vocabulary, `listPropKinds()`), and the
+server sends that spec to the browser. To change it, write a `scene:` block in `company.yaml`,
+by hand or over MCP, and check it with `validateScene()`:
+
+```yaml
+scene:
+  area: Logistics            # top-left label; derived from the matched trade when left out
+  props:                     # left out: derived from topics; listed: exactly these
+    - { kind: sts-crane, near: operations, reacts_to: [crane] }
+  auto: true                 # false: no derived props
+  max_props: 3
+  theme: { mode: auto, accent: "#ff6a1a" }
+```
+
+A new prop kind is a keyword entry in `PROP_KINDS` (engine) plus a figure registered with
+`registerProp` in `packages/web/src/scene/props.ts`. The drawing engine is hairline's, vendored
+under `packages/web/src/iso` (MIT).
+
+For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-sim/web dev`
+(Vite on :5173, proxied to the sim server on :4173).
 
 ## Extending
 
@@ -214,8 +267,11 @@ packages/engine/src
   models/    gateway (tiers, fallback, breakers, retry, cache, metering), HTTP adapters, embedders
   pack/      Company Pack schema, loader + cross-checks, editor, org graph, ct-sim importer
   scenario/  manifest, report + Change Receipt
-packages/cli   sim validate | noise | run | chat | worlds
-packages/mcp   MCP server: company editing, runs, model turns (sampling or client), events, reports
+  scene/     scene grammar: deriveScene, validateScene, prop vocabulary
+packages/server  live world: paced kernel, WebSocket event stream, chat/inject/control API
+packages/web     Vite + React, hairline line-art scene (iso/ vendored engine, scene/ figures and props)
+packages/cli     sim validate | noise | run | chat | serve | worlds | init
+packages/mcp     MCP server: company editing, runs, model turns (sampling or client), events, reports, setup
 examples/noise             bring-your-own noise examples (Big Five + interview, 16Personalities)
 packs/container-terminal   11 people from ct-sim role data (fictional company)
 scenarios/                 outreach pilot, warning-strike news
@@ -223,9 +279,10 @@ scenarios/                 outreach pilot, warning-strike news
 
 ## Status and next steps
 
-- Done: headless core, container-terminal pack, two scenarios, offline mode, 24 tests.
+- Done: headless core, container-terminal pack, two scenarios, offline mode, Watch & Talk UI in the hairline style with generative scenes, 32 tests.
 - Not yet verified: live model calls (needs an OpenCode Zen key), the Postgres store against a
   real database.
-- Next: isometric UI (Watch, Talk) streaming projections over WebSocket; Test mode with forked
-  runs and side-by-side reports; T3 evaluator narrative; MCP pack server; world feeds.
+- Next: Test mode (drag an input onto a person or team, run N forks, side-by-side outcomes);
+  director camera and report-as-replay; Build mode; T3 evaluator narrative; MCP pack server;
+  world feeds.
 - v1 assumes a single user (no accounts or multi-tenancy).

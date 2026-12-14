@@ -13,7 +13,9 @@
     "mcp": "tsx packages/mcp/src/index.ts",
     "onboard": "pnpm install && tsx packages/cli/src/index.ts init",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @company-sim/web typecheck",
+    "build:web": "pnpm --filter @company-sim/web build",
+    "serve": "pnpm build:web && tsx packages/cli/src/index.ts serve"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
