@@ -30,7 +30,8 @@ const answerFor = (purpose: unknown, user: string) =>
         : wakeAnswer(user);
 
 async function connect(opts: { sampling?: boolean } = {}) {
-  const server = createSimServer(path.join(ROOT, "packs/container-terminal"), {
+  const server = createSimServer({
+    pack: path.join(ROOT, "packs/container-terminal"),
     scenariosDir: path.join(ROOT, "scenarios"),
     runsDir: mkdtempSync(path.join(tmpdir(), "runs-")),
   });

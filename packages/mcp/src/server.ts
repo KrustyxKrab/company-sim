@@ -11,13 +11,15 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { NoiseSourceSchema, OrgSchema, PackEditError, PackEditor, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TierSchema, type PackLoadOptions } from "@company-sim/engine";
+import { NewCompanySchema, NoiseSourceSchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
 import { RunManager } from "./runs.ts";
 import { GUIDE } from "./guide.ts";
+import { Workspace, type WorkspaceOptions } from "./workspace.ts";
+import { registerSetupTools } from "./setup.ts";
 
 const ok = (data: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }] });
 const fail = (problems: string[]): CallToolResult => ({ isError: true, content: [{ type: "text", text: `Rejected, nothing was written:\n- ${problems.join("\n- ")}` }] });
@@ -33,11 +35,7 @@ async function guard(fn: () => unknown): Promise<CallToolResult> {
   }
 }
 
-export interface ServerOptions extends PackLoadOptions {
-  /** Folder of scenario manifests for list_scenarios and scenario ids. Default ./scenarios. */
-  scenariosDir?: string;
-  /** Where worlds write their event logs and reports. Default ./.runs. */
-  runsDir?: string;
+export interface ServerOptions extends WorkspaceOptions {
   /** Fail a client turn nobody answers within this time. Default: wait forever. */
   turnTimeoutMs?: number;
 }
@@ -48,11 +46,17 @@ const NOISE_HELP =
   "`big_five` or `hexaco` domain scores with their `range` (e.g. [1, 5]), and `interview` estimates with quotes and evidence. " +
   "`profile: <id>` extends a saved noise profile. Explicit fields win over derived ones; every derived field is recorded in provenance.";
 
-export function createPackServer(packDir: string, opts: ServerOptions = {}): McpServer {
-  const editor = new PackEditor(packDir, opts);
-  const server = new McpServer({ name: "company-sim", version: "0.2.0" }, { instructions: GUIDE.instructions });
-  const runs = new RunManager(server.server, { runsDir: opts.runsDir, noiseLibraries: opts.noiseLibraries, turnTimeoutMs: opts.turnTimeoutMs });
-  registerSimTools(server, runs, path.resolve(opts.scenariosDir ?? "scenarios"));
+/**
+ * The company simulator as one MCP server. Works with no company yet: the
+ * guided setup (setup_status, the `setup` prompt) creates and selects one.
+ */
+export function createSimServer(opts: ServerOptions = {}): McpServer {
+  const ws = new Workspace(opts);
+  const server = new McpServer({ name: "company-sim", version: "0.3.0" }, { instructions: GUIDE.instructions });
+  const runs = new RunManager(server.server, { runsDir: ws.runsDir, noiseLibraries: ws.noiseLibraries, turnTimeoutMs: opts.turnTimeoutMs });
+  registerCompanyTools(server, ws);
+  registerSimTools(server, runs, ws.scenariosDir);
+  registerSetupTools(server, ws, runs);
   registerGuide(server);
 
   server.registerTool(
@@ -63,7 +67,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
       inputSchema: { team: z.string().optional().describe("Only this team id"), reports_to: z.string().optional().describe("Only direct reports of this person id") },
       annotations: { readOnlyHint: true },
     },
-    async (args) => guard(() => editor.listEmployees(args)),
+    async (args) => guard(() => ws.editor().listEmployees(args)),
   );
 
   server.registerTool(
@@ -74,7 +78,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
       inputSchema: { id: z.string() },
       annotations: { readOnlyHint: true },
     },
-    async ({ id }) => guard(() => editor.getEmployee(id)),
+    async ({ id }) => guard(() => ws.editor().getEmployee(id)),
   );
 
   server.registerTool(
@@ -88,7 +92,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
         NOISE_HELP,
       inputSchema: PersonFileSchema.shape,
     },
-    async (person) => guard(() => ({ created: editor.createEmployee(person), file: `people/${person.id}.yaml` })),
+    async (person) => guard(() => ({ created: ws.editor().createEmployee(person), file: `people/${person.id}.yaml` })),
   );
 
   server.registerTool(
@@ -106,7 +110,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
         replace: z.boolean().default(false),
       },
     },
-    async ({ id, patch, replace }) => guard(() => ({ updated: editor.updateEmployee(id, patch, { replace }) })),
+    async ({ id, patch, replace }) => guard(() => ({ updated: ws.editor().updateEmployee(id, patch, { replace }) })),
   );
 
   server.registerTool(
@@ -119,7 +123,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
     },
     async ({ id }) =>
       guard(() => {
-        editor.deleteEmployee(id);
+        ws.editor().deleteEmployee(id);
         return { deleted: id };
       }),
   );
@@ -134,8 +138,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
     },
     async () =>
       guard(() => {
-        const file = path.join(editor.dir, "org.yaml");
-        return existsSync(file) ? OrgSchema.parse(YAML.parse(readFileSync(file, "utf8"))).teams : [];
+        return ws.editor().listTeams();
       }),
   );
 
@@ -147,7 +150,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    async () => guard(() => editor.listNoiseProfiles()),
+    async () => guard(() => ws.editor().listNoiseProfiles()),
   );
 
   server.registerTool(
@@ -158,7 +161,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
       inputSchema: { noise: NoiseSourceSchema },
       annotations: { readOnlyHint: true },
     },
-    async ({ noise }) => guard(() => editor.previewNoise(noise)),
+    async ({ noise }) => guard(() => ws.editor().previewNoise(noise)),
   );
 
   server.registerTool(
@@ -168,7 +171,7 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
       description: "Save a noise source as noise/<id>.yaml in the pack, e.g. from a personality test or interview, so employees can reuse it. " + NOISE_HELP,
       inputSchema: { id: z.string(), noise: NoiseSourceSchema, overwrite: z.boolean().default(false) },
     },
-    async ({ id, noise, overwrite }) => guard(() => ({ saved: `noise/${id}.yaml`, profile: editor.saveNoiseProfile(id, noise, { overwrite }) })),
+    async ({ id, noise, overwrite }) => guard(() => ({ saved: `noise/${id}.yaml`, profile: ws.editor().saveNoiseProfile(id, noise, { overwrite }) })),
   );
 
   server.registerTool(
@@ -179,14 +182,65 @@ export function createPackServer(packDir: string, opts: ServerOptions = {}): Mcp
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    async () => guard(() => ({ problems: editor.validate() })),
+    async () => guard(() => ({ problems: ws.editor().validate() })),
   );
 
   return server;
 }
 
-/** Same server; the name says what it is now. */
-export const createSimServer = createPackServer;
+/** Server with one pack active from the start (as before the workspace existed). */
+export const createPackServer = (packDir: string, opts: ServerOptions = {}): McpServer => createSimServer({ ...opts, pack: packDir });
+
+function registerCompanyTools(server: McpServer, ws: Workspace) {
+  server.registerTool(
+    "list_companies",
+    {
+      title: "List companies",
+      description: "Company Packs in this workspace (packs/), with people count and which one is active. Employee tools work on the active one.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => guard(() => ws.companies()),
+  );
+
+  server.registerTool(
+    "select_company",
+    {
+      title: "Select company",
+      description: "Make a company the active one for employee, team and noise tools. Remembered for the next session.",
+      inputSchema: { id: z.string() },
+    },
+    async ({ id }) => guard(() => ({ active: id, dir: path.relative(ws.root, ws.select(id).dir) })),
+  );
+
+  server.registerTool(
+    "create_company",
+    {
+      title: "Create company",
+      description:
+        "Create a new Company Pack (packs/<id>/) from the company schema plus its teams, and make it active. Team leads must be null for now; " +
+        "create the people with create_employee, then set leads with update_team. Fields: id, name, language, summary, identity {mission, culture, tone}, " +
+        "bmc (business model canvas), financials, initial_state (KPIs, budgets, projects the simulation can change), topics (vocabulary with keywords), " +
+        "channels, teams, instructions (how this company works, read by every employee).",
+      inputSchema: NewCompanySchema.shape,
+    },
+    async (company) =>
+      guard(() => {
+        const ed = ws.create(company);
+        return { created: company.id, dir: path.relative(ws.root, ed.dir), next: "add people with create_employee, then update_team to set leads, then validate_pack" };
+      }),
+  );
+
+  server.registerTool(
+    "update_team",
+    {
+      title: "Add or edit team",
+      description: "Add a team or change one (name, lead, parent) in the active company's org.yaml. The lead must be an existing employee.",
+      inputSchema: TeamSchema.shape,
+    },
+    async (team) => guard(() => ws.editor().upsertTeam(team)),
+  );
+}
 
 function scenarioFiles(dir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort().map((f) => path.join(dir, f)) : [];

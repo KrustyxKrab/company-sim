@@ -32,6 +32,8 @@ describe("pack MCP server", () => {
       [
         ...["create_employee", "delete_employee", "get_employee", "list_employees", "list_noise_profiles", "list_teams", "preview_noise", "save_noise_profile", "update_employee", "validate_pack"],
         ...["list_scenarios", "start_run", "run_status", "pending_turns", "answer_turns", "stop_run", "chat_employee", "get_chat_replies", "read_events", "get_report", "close_world"],
+        ...["list_companies", "select_company", "create_company", "update_team"],
+        ...["setup_status", "create_scenario", "build_ui", "list_prop_kinds", "propose_hosting", "choose_hosting"],
       ].sort(),
     );
     const create = tools.find((t) => t.name === "create_employee")!;

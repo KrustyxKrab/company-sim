@@ -8,7 +8,30 @@ added by writing files.
 This is v1 of the **headless core**. The isometric UI (Watch and Talk) and Test mode with forked
 runs come next, on top of the same event log.
 
-## Quick start
+## Quick start: out of the box
+
+```bash
+git clone https://github.com/KrustyxKrab/company-sim && cd company-sim
+pnpm onboard          # installs, then shows how to connect your AI client
+```
+
+Open the folder in Claude Code (the repo's `.mcp.json` registers the `company-sim` MCP server), or add
+the server to any MCP client with the snippet `pnpm sim init` prints. Then say *"Set up the company
+simulator for my company"* or use the server's `setup` prompt. The guided setup (`setup_status`)
+walks through:
+
+1. **Company**: name, mission, culture, teams, key numbers, topics (`create_company`)
+2. **People**: roles, approval limits, reporting lines, personalities, ideally from real MBTI,
+   Big Five, HEXACO or interview data (`create_employee`, `update_team`)
+3. **Scenario**: what you want to test (`create_scenario`)
+4. **Models**: nothing to configure; your AI client thinks unless you set a key
+5. **First run** and its report (`start_run`, `get_report`)
+6. **UI**: generated from the company's data (`build_ui`)
+7. **Hosting**: local, Docker, a managed container host or a remote MCP endpoint (`propose_hosting`, `choose_hosting`)
+
+Progress is saved in `.company-sim/state.json`, so the next session continues where you stopped.
+
+### From the command line
 
 ```bash
 pnpm install
@@ -136,8 +159,10 @@ key. The simulator is then the guide, the data layer and the engine; the thinkin
 client. A key is still an option.
 
 ```bash
-pnpm mcp --pack packs/container-terminal [--scenarios scenarios] [--runs .runs] [--noise-lib examples/noise]
-claude mcp add company-sim -- pnpm --dir /path/to/company-sim mcp --pack packs/container-terminal
+pnpm mcp                                   # workspace mode: setup_status creates or selects a company
+pnpm mcp --pack packs/container-terminal   # start with one company active
+pnpm mcp --http 0.0.0.0:8787               # Streamable HTTP at /mcp for hosted use (needs SIM_MCP_TOKEN)
+docker compose -f deploy/docker-compose.yml up -d   # same, with Postgres for durable event logs
 ```
 
 **Where model calls go** (`models` on `start_run` / `chat_employee`):
@@ -161,7 +186,9 @@ an assistant is slower than an API.
 
 | Group | Tools |
 |---|---|
-| Company | `list_employees`, `get_employee`, `create_employee`, `update_employee`, `delete_employee`, `list_teams`, `validate_pack` |
+| Setup | `setup_status`, `create_scenario`, `build_ui`, `list_prop_kinds`, `propose_hosting`, `choose_hosting`, and the `setup` prompt |
+| Companies | `list_companies`, `select_company`, `create_company`, `update_team` |
+| Employees | `list_employees`, `get_employee`, `create_employee`, `update_employee`, `delete_employee`, `list_teams`, `validate_pack` |
 | Personality | `list_noise_profiles`, `preview_noise`, `save_noise_profile` |
 | Runs | `list_scenarios`, `start_run` (with your own `inputs` to test), `run_status`, `stop_run`, `close_world` |
 | Models | `pending_turns`, `answer_turns` |

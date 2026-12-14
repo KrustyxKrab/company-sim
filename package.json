@@ -11,6 +11,7 @@
   "scripts": {
     "sim": "tsx packages/cli/src/index.ts",
     "mcp": "tsx packages/mcp/src/index.ts",
+    "onboard": "pnpm install && tsx packages/cli/src/index.ts init",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

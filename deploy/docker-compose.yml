@@ -1,0 +1,31 @@
+# company-sim with durable event logs in Postgres.
+#   cp deploy/.env.example deploy/.env   # set SIM_MCP_TOKEN (and a provider key if you use one)
+#   docker compose -f deploy/docker-compose.yml up -d
+# MCP endpoint: http://<host>:8787/mcp with "Authorization: Bearer $SIM_MCP_TOKEN". Put HTTPS in front for remote use.
+services:
+  sim:
+    build: ..
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://sim:sim@db:5432/sim
+    ports:
+      - "8787:8787"
+    volumes:
+      - ../packs:/app/packs
+      - ../scenarios:/app/scenarios
+      - state:/app/.company-sim
+    depends_on:
+      - db
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: sim
+      POSTGRES_PASSWORD: sim
+      POSTGRES_DB: sim
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+volumes:
+  pgdata:
+  state:

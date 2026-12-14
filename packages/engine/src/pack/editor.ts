@@ -15,7 +15,50 @@ import YAML from "yaml";
 import { compileNoise, NoiseSourceError, NoiseSourceSchema, type NoiseSource } from "../noise/source.ts";
 import { mbtiType } from "../noise/mbti.ts";
 import { crossCheck, loadNoiseLibrary, NOISE_ID, resolvePerson, type PackLoadOptions, type PersonFile } from "./loader.ts";
-import { CompanySchema, OrgSchema, type CompanyPack, type NoiseProfile, type Person } from "./schema.ts";
+import { CompanySchema, OrgSchema, TeamSchema, type Company, type CompanyPack, type NoiseProfile, type Person } from "./schema.ts";
+import { z } from "zod";
+
+export type Team = z.infer<typeof TeamSchema>;
+
+/** Input for a new company: the company schema plus its teams. */
+export const NewCompanySchema = CompanySchema.extend({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "lowercase letters, digits and -"),
+  version: z.string().default("0.1.0"),
+  teams: z.array(TeamSchema).min(1),
+  /** Shared instructions every employee reads (how this company works). */
+  instructions: z.string().optional(),
+});
+export type NewCompany = z.input<typeof NewCompanySchema>;
+
+/**
+ * Create a new Company Pack folder at <packsDir>/<id>: company.yaml, org.yaml,
+ * instructions.md and empty people/, noise/, skills/, sops/. Team leads may be
+ * null until the people exist; set them later with PackEditor.upsertTeam.
+ */
+export function scaffoldPack(packsDir: string, input: NewCompany): { dir: string; company: Company } {
+  const parsed = NewCompanySchema.safeParse(input);
+  if (!parsed.success) throw new PackEditError(parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`));
+  const { teams, instructions, ...company } = parsed.data;
+  const dir = path.join(path.resolve(packsDir), company.id);
+  if (existsSync(dir)) throw new PackEditError([`${dir} already exists`]);
+  const problems: string[] = [];
+  const ids = new Set(teams.map((t) => t.id));
+  if (ids.size !== teams.length) problems.push("team ids must be unique");
+  for (const t of teams) {
+    if (t.lead) problems.push(`team ${t.id}: lead must be null for now (no people yet); set it with update_team after creating them`);
+    if (t.parent && !ids.has(t.parent)) problems.push(`team ${t.id}: parent ${t.parent} is not a team`);
+  }
+  if (problems.length) throw new PackEditError(problems);
+  for (const sub of ["people", "noise", "skills", "sops"]) mkdirSync(path.join(dir, sub), { recursive: true });
+  writeAtomic(path.join(dir, "company.yaml"), company);
+  writeAtomic(path.join(dir, "org.yaml"), { teams });
+  writeFileSync(
+    path.join(dir, "instructions.md"),
+    instructions ??
+      `# How ${company.name} works\n\nYou are an employee of ${company.name}. ${company.summary.trim()}\n\nAct as a real person in your role: answer, delegate, ignore or escalate as you would at work. Stay within your approval limit and your role's rules.\n`,
+  );
+  return { dir, company };
+}
 
 export class PackEditError extends Error {
   constructor(public readonly problems: string[]) {
@@ -250,6 +293,32 @@ export class PackEditor {
     if (introduced.length) throw new PackEditError(introduced);
     writeAtomic(file, source);
     return profile;
+  }
+
+  /** Teams from org.yaml. */
+  listTeams(): Team[] {
+    const file = path.join(this.dir, "org.yaml");
+    return existsSync(file) ? OrgSchema.parse(YAML.parse(readFileSync(file, "utf8"))).teams : [];
+  }
+
+  /** Add or change a team. Leads and parents must exist; nothing is written otherwise. */
+  upsertTeam(team: z.input<typeof TeamSchema>): Team[] {
+    const t = TeamSchema.parse(team);
+    const teams = this.listTeams();
+    const next = teams.some((x) => x.id === t.id) ? teams.map((x) => (x.id === t.id ? t : x)) : [...teams, t];
+    const people = this.readPeople();
+    const lib = this.library();
+    const old = new Set(this.problemsFor(people, lib));
+    const orgFile = path.join(this.dir, "org.yaml");
+    const before = existsSync(orgFile) ? readFileSync(orgFile, "utf8") : null;
+    writeAtomic(orgFile, { teams: next });
+    const introduced = this.problemsFor(people, lib).filter((p) => !old.has(p));
+    if (introduced.length) {
+      if (before === null) rmSync(orgFile);
+      else writeFileSync(orgFile, before);
+      throw new PackEditError(introduced);
+    }
+    return next;
   }
 
   /** Every problem in the pack as it is on disk now. */

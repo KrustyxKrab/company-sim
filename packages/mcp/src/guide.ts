@@ -3,6 +3,7 @@
 // `simulate` prompt.
 
 const instructions = `Company simulator: test an idea, product or contact against a simulated company whose employees are isolated AI agents with seeded human noise.
+First time or unsure what to do: call setup_status and follow its next step (or use the \`setup\` prompt). It walks through creating the company and people, a first scenario and run, the UI and hosting.
 Workflow: list_scenarios -> start_run (optionally with your own inputs) -> run_status until finished -> get_report; read_events for detail; chat_employee to talk to one person.
 Model calls: models=byok uses the server's key; models=sampling uses your model via MCP sampling; models=client makes you the model: call pending_turns, answer each turn in character with the exact JSON it asks for via answer_turns, and repeat until run_status is no longer running. Never invent results: everything is in the event log.
 Company data: list_employees, get_employee, create_employee, update_employee (person schema 1:1), noise profiles from real personality data via preview_noise/save_noise_profile, validate_pack.`;
@@ -11,7 +12,11 @@ const markdown = `# Company simulator over MCP
 
 The simulator is the guide, the data layer and the UI; the thinking can come from you.
 
+## 0. First time
+Call \`setup_status\`: it lists every setup step (company, people, personality, scenario, models, first run, UI, hosting), which are done, and the tools for the next one. The \`setup\` prompt runs the whole flow as a conversation.
+
 ## 1. Pick or shape the company
+- \`list_companies\`, \`select_company\`, \`create_company\` (company schema + teams), \`update_team\`
 - \`list_employees\`, \`get_employee\`, \`list_teams\`
 - \`create_employee\` / \`update_employee\`: fields are the person schema 1:1
 - Personality: \`noise\` takes MBTI ("INTJ", or test percentages with range [0, 100]), Big Five or HEXACO scores with their range, interview estimates with quotes; \`preview_noise\` shows the compiled profile, \`save_noise_profile\` stores a reusable one
@@ -31,7 +36,11 @@ The simulator is the guide, the data layer and the UI; the thinking can come fro
 
 With \`client\`, each turn has a system prompt (the person, the company) and a user prompt ending in the exact JSON shape. Answer in character with that JSON only. Bad JSON comes back once with the validation error. T1 glances run on heuristics by default to save round trips (\`heuristic_tiers\`).
 
-## 4. Read the outcome
+## 4. UI and hosting
+- \`build_ui\` derives the visual scene from the company's own data (teams, people, topics) and builds the web app once; \`list_prop_kinds\` lists scene props for overrides
+- \`propose_hosting\` ranks local, Docker, a managed container host or a remote MCP endpoint for who will use it; \`choose_hosting\` records the choice
+
+## 5. Read the outcome
 - \`run_status\`, \`read_events { types: ["message.sent"] }\`, \`get_report\`
 - \`chat_employee { world, person, text }\` to ask someone why
 `;

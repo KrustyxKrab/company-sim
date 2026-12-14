@@ -4,6 +4,7 @@
 //   sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]
 //   sim chat <scenario.yaml> <person-id> [--offline|--live] [--world id]
 //   sim worlds
+//   sim init                      how to connect your AI client to the MCP server
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -74,6 +75,31 @@ function noise(file: string) {
   }
 }
 
+function init() {
+  const root = path.resolve(".");
+  const tsx = path.join(root, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx");
+  const entry = path.join(root, "packages", "mcp", "src", "index.ts");
+  const server = { command: tsx, args: [entry, "--root", root] };
+  const desktop =
+    process.platform === "darwin"
+      ? "~/Library/Application Support/Claude/claude_desktop_config.json"
+      : process.platform === "win32"
+        ? "%APPDATA%\\Claude\\claude_desktop_config.json"
+        : "~/.config/Claude/claude_desktop_config.json";
+  console.log(`company-sim MCP server, ready to connect. No API key needed: your AI client does the thinking.
+
+Claude Code: open this folder; .mcp.json already registers "company-sim". Or from anywhere:
+  claude mcp add company-sim -- ${tsx} ${entry} --root ${root}
+
+Claude Desktop, Cursor, VS Code and other MCP clients: add this server to the client's MCP config
+(Claude Desktop: ${desktop}):
+${JSON.stringify({ mcpServers: { "company-sim": server } }, null, 2)}
+
+Hosted (web and mobile clients): pnpm mcp --http 0.0.0.0:8787 with SIM_MCP_TOKEN set, or the Dockerfile.
+
+Then ask your AI client: "Set up the company simulator for my company" (or use its \`setup\` prompt).`);
+}
+
 async function run(file: string) {
   const scenario = loadScenario(file);
   const quiet = flags.has("quiet");
@@ -137,6 +163,8 @@ async function main() {
     case "chat":
       if (!a || !b) throw new Error("usage: sim chat <scenario.yaml> <person-id>");
       return chat(a, b);
+    case "init":
+      return init();
     case "worlds": {
       const store = await createStore(path.resolve(".runs"));
       for (const w of await store.listWorlds()) console.log(w);
@@ -144,7 +172,7 @@ async function main() {
     }
     default:
       console.log(
-        "usage:\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim worlds",
+        "usage:\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim worlds\n  sim init",
       );
   }
 }
