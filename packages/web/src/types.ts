@@ -55,6 +55,8 @@ export interface Clock {
   playing: boolean;
   speed: number;
   skipQuiet: boolean;
+  /** Paused by itself: nobody has anything left to react to. */
+  idle: boolean;
   stopReason: string | null;
   cost_usd: number;
   calls: number;

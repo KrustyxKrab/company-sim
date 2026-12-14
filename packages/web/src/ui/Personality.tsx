@@ -59,16 +59,21 @@ export function Personality({ card }: { card: PersonalityCard }) {
           {card.archetype ? <span className="muted"> · {card.archetype}</span> : null}
         </div>
         <div className="small">{card.grounding}</div>
-        <div className="mix" title="What the values rest on">
+        <div className="mix" aria-hidden="true">
           {ORDER.filter((k) => card.counts[k] > 0).map((k) => (
-            <span key={k} className={`seg src-${k}`} style={{ flexGrow: card.counts[k] / total }}>
-              {KIND_LABEL[k]} {card.counts[k]}
+            <span key={k} className={`seg src-${k}`} style={{ flexGrow: card.counts[k] / total }} />
+          ))}
+        </div>
+        <div className="mix-legend">
+          {ORDER.filter((k) => card.counts[k] > 0).map((k) => (
+            <span key={k}>
+              {card.counts[k]} {KIND_LABEL[k]}
             </span>
           ))}
         </div>
       </div>
 
-      <div className="subhead">MBTI axes</div>
+      <h3>MBTI axes</h3>
       <table className="grounded">
         <tbody>
           {card.axes.map((a) => (
@@ -83,20 +88,20 @@ export function Personality({ card }: { card: PersonalityCard }) {
       </table>
       <div className="muted small">{card.axes.map((a) => a.reads).join(" · ")}</div>
 
-      <div className="subhead">Traits</div>
+      <h3>Traits</h3>
       <Rows items={card.traits} />
 
       {card.biases.length > 0 && (
         <>
-          <div className="subhead">Biases (fire in matching situations)</div>
+          <h3>Biases (fire in matching situations)</h3>
           <Rows items={card.biases} />
         </>
       )}
 
-      <div className="subhead">Slips (chance per wake)</div>
+      <h3>Slips (chance per wake)</h3>
       <Rows items={card.slips} />
 
-      {(card.voice.lines.length > 0 || card.private_goal) && <div className="subhead">Voice and private goal</div>}
+      {(card.voice.lines.length > 0 || card.private_goal) && <h3>Voice and private goal</h3>}
       {card.voice.lines.length > 0 && (
         <div className="small">
           {card.voice.lines.map((l) => `"${l}"`).join("  ")} <Source g={{ kind: card.voice.kind, source: card.voice.source }} />
@@ -111,7 +116,7 @@ export function Personality({ card }: { card: PersonalityCard }) {
 
       {card.evidence.length > 0 && (
         <>
-          <div className="subhead">Evidence</div>
+          <h3>Evidence</h3>
           {card.evidence.map((e) => (
             <blockquote key={e.field}>
               <span className="muted small">{e.field}</span>
@@ -122,7 +127,7 @@ export function Personality({ card }: { card: PersonalityCard }) {
         </>
       )}
 
-      <div className="subhead">Where it acts</div>
+      <h3>Where it acts</h3>
       <table className="grounded effects">
         <tbody>
           {card.effects.map((e) => (

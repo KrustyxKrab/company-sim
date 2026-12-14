@@ -172,7 +172,7 @@ async function main() {
       await startServer({
         scenario: loadScenario(a),
         port: Number(opt("port") ?? 4173),
-        speed: Number(opt("speed") ?? 6),
+        speed: Number(opt("speed") ?? 10),
         mode: mode(),
         runtime: opt("runtime") as "inproc" | "worker" | undefined,
         staticDir,

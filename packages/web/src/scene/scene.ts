@@ -17,7 +17,7 @@ import { disposer, mk, register } from "../iso/stage";
 import { inject } from "../iso/styles";
 import { EXTERNAL, type State } from "../store";
 import type { Hello, PersonInfo, SimEvent } from "../types";
-import { attr, ball, block, cls, flat, line, post, propKind, setText, solid, text, toWorld, type Box, type Frame, type Placement, type Prop, type Read, type Solid } from "./kit";
+import { attr, ball, block, bumpEpoch, cls, flat, line, post, propKind, setText, solid, text, toWorld, type Box, type Frame, type Placement, type Prop, type Read, type Solid } from "./kit";
 import { buildLayout } from "./layout";
 import "./props";
 
@@ -25,8 +25,11 @@ const U = 10; // world units per layout unit
 const PLATE = 3;
 
 export interface SceneCallbacks {
-  onHover(r: Read | null): void;
+  /** What is under the pointer, and where (stage pixels), for the tooltip. */
+  onHover(r: Read | null, at: Vec2 | null): void;
   onSelect(person: string | null): void;
+  /** The gate to the outside world was clicked: write as someone from outside. */
+  onGate(): void;
 }
 
 export interface SceneHandle {
@@ -62,6 +65,8 @@ interface TerraceFig {
   h: Spring;
   open: Tween;
   pinned: boolean;
+  /** People back to front; fixed, since the camera never turns. */
+  sorted?: PersonFig[];
 }
 
 interface PropFig {
@@ -74,6 +79,7 @@ interface PropFig {
 type Target = { kind: "terrace" | "person" | "prop" | "gate"; id: string } | null;
 
 const LAYERS = ["people", "load", "mood", "open"] as const;
+const LAYER_NAMES = ["People in", "Workload", "Mood", "Open threads"];
 
 export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks): SceneHandle {
   const bag = disposer();
@@ -93,6 +99,8 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
   const lFront = mk("g", {}, svg);
   const lThings = mk("g", {}, svg);
   const lParcels = mk("g", {}, svg);
+  // names sit above everything, so a nearer terrace never covers the one behind's label
+  const lLabels = mk("g", {}, svg);
 
   /* ---------- terraces and people ---------- */
   const terraces: TerraceFig[] = [];
@@ -102,7 +110,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     const box: Box = [(L.x - L.w / 2) * U, (L.z - L.d / 2) * U, (L.x + L.w / 2) * U, (L.z + L.d / 2) * U];
     const g = mk("g", {}, lThings);
     const body = solid(g);
-    const label = text(g, "lbl");
+    const label = text(lLabels, "lbl");
     const people: PersonFig[] = [];
     for (const id of L.members) {
       const info = hello.people.find((p) => p.id === id)!;
@@ -118,7 +126,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
         body: solid(pg),
         head: mk("ellipse", {}, pg),
         dots: [0, 1, 2].map(() => mk("ellipse", { class: "dot" }, pg)),
-        name: text(pg, "lbl name"),
+        name: text(lLabels, "lbl name"),
         lift: spring(0, { k: 140, c: 16 }),
         at: [0, 0],
       };
@@ -168,18 +176,17 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
   /* ---------- the gate to the outside world ---------- */
   const gateAt: Vec2 = [layout.gate.x * U, layout.gate.z * U];
   const gateG = mk("g", {}, lThings);
-  const gate = { posts: [solid(gateG), solid(gateG)], lintel: solid(gateG), label: text(gateG, "lbl") };
+  const gate = { posts: [solid(gateG), solid(gateG)], lintel: solid(gateG), label: text(lLabels, "lbl") };
 
   /* ---------- the plate's extent ---------- */
   const boxes = [...terraces.map((t) => t.box), ...props.map((p) => p.prop.box), [gateAt[0] - 6, gateAt[1] - 6, gateAt[0] + 6, gateAt[1] + 6] as Box];
-  const M = 14;
+  const M = 10;
   const ext: Box = [
     Math.min(...boxes.map((b) => b[0])) - M,
     Math.min(...boxes.map((b) => b[1])) - M,
     Math.max(...boxes.map((b) => b[2])) + M,
     Math.max(...boxes.map((b) => b[3])) + M,
   ];
-  const tall = Math.max(30, ...props.map((p) => p.prop.height));
 
   /* ---------- camera: fixed 2:1 view, wheel zooms, drag pans ---------- */
   const C: Camera = Cam(45, 0.5, 1);
@@ -188,15 +195,20 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
   const frame = () => {
     C.S = 1;
     const pts: Vec3[] = [];
-    for (const x of [ext[0], ext[2]]) for (const y of [ext[1], ext[3]]) pts.push([x, y, -PLATE], [x, y, tall]);
+    // fit what is drawn: the plate, the terraces at full height, each prop at its own height
+    for (const x of [ext[0], ext[2]]) for (const y of [ext[1], ext[3]]) pts.push([x, y, -PLATE], [x, y, 0]);
+    for (const t of terraces) for (const x of [t.box[0], t.box[2]]) for (const y of [t.box[1], t.box[3]]) pts.push([x, y, 30]);
+    for (const p of props) for (const x of [p.prop.box[0], p.prop.box[2]]) for (const y of [p.prop.box[1], p.prop.box[3]]) pts.push([x, y, p.prop.height]);
     fit(C, pts, 0, 0);
     const Pp = proj(C), xs = pts.map((p) => Pp(...p));
     const bw = Math.max(...xs.map((q) => q[0])) - Math.min(...xs.map((q) => q[0]));
     const bh = Math.max(...xs.map((q) => q[1])) - Math.min(...xs.map((q) => q[1]));
-    C.S = Math.min((W - 60) / bw, (H - 120) / bh) * zoom;
-    fit(C, pts, W / 2 + pan[0], H / 2 + pan[1] + 6);
+    C.S = Math.min((W - 48) / bw, (H - 48) / bh) * zoom;
+    fit(C, pts, W / 2 + pan[0], H / 2 + pan[1]);
     P = proj(C);
     front = facing(C);
+    bumpEpoch();
+    cameraEpoch++;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   };
   const ro = new ResizeObserver(() => {
@@ -254,31 +266,34 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
       const a = state?.activity[t.id];
       const live = state?.people[t.id];
       const now = performance.now();
-      const doing = live?.absent ? `away: ${live.absent}` : a && a.until > now ? (a.kind === "act" ? "working on it" : "glancing") : "at desk";
-      return { name: p.info.name.toUpperCase(), hint: "click to talk", read: `${p.info.title} · ${doing}` };
+      const doing = live?.absent ? `away (${live.absent})` : a && a.until > now ? (a.kind === "act" ? "working on something" : "reading something") : "at their desk";
+      return { name: p.info.name, hint: "Click to talk to them", read: `${p.info.title}, ${doing}` };
     }
     if (t.kind === "terrace") {
       const tr = terraces.find((x) => x.id === t.id)!;
       const s = stats(tr);
       return {
-        name: `${tr.name.toUpperCase()} · TEAM`,
-        hint: tr.pinned ? "click to close" : "click to keep open",
-        read: `${s.present}/${s.size} in · load ${Math.round(s.load * 100)}% · mood ${s.mood.toFixed(2)} · ${s.open} open`,
+        name: tr.name,
+        hint: tr.pinned ? "Click to fold it back" : "Click to keep it open",
+        read: `${s.present} of ${s.size} in, workload ${Math.round(s.load * 100)}%, ${s.open} open thread${s.open === 1 ? "" : "s"}`,
       };
     }
     if (t.kind === "prop") return props[Number(t.id)]!.prop.read();
     const n = Object.entries(state?.traffic ?? {}).filter(([k]) => k.includes("outside")).reduce((a, [, v]) => a + v, 0);
-    return { name: "OUTSIDE WORLD", hint: "send something with the command bar", read: `${n} message${n === 1 ? "" : "s"} across the gate` };
+    return { name: "Outside world", hint: "Click to write an email from outside", read: `${n} message${n === 1 ? "" : "s"} in and out so far` };
   }
 
   let lastRead = "";
+  let lastAt = "";
+  /** Tells the tooltip only when its text or the pointer changed: it measures itself, which costs a layout. */
   function say() {
     const r = readOf(hover);
-    const key = JSON.stringify(r);
-    if (key !== lastRead) {
-      lastRead = key;
-      cb.onHover(r);
-    }
+    const key = r ? `${r.name}|${r.read}|${r.hint}` : "";
+    const at = r && pointerAt ? `${pointerAt[0]},${pointerAt[1]}` : "";
+    if (key === lastRead && at === lastAt) return;
+    lastRead = key;
+    lastAt = at;
+    cb.onHover(r, r ? pointerAt : null);
   }
 
   const inside = (q: Vec2, poly: Vec2[]) => {
@@ -351,6 +366,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
       for (const tr of terraces) if (tr.pinned) { tr.pinned = false; tset(tr.open, 0, performance.now(), 0); }
     } else if (t.kind === "person") cb.onSelect(t.id);
     else if (t.kind === "prop") props[Number(t.id)]!.prop.trigger(performance.now());
+    else if (t.kind === "gate") cb.onGate();
     else if (t.kind === "terrace") {
       const tr = terraces.find((x) => x.id === t.id)!;
       tr.pinned = !tr.pinned;
@@ -400,6 +416,47 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     say();
   }
 
+  /* ---------- names: placed once per camera, where they cover nothing ---------- */
+  let cameraEpoch = 0, labelEpoch = -1;
+  type Rect = [number, number, number, number];
+  const overlaps = (a: Rect, b: Rect) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  const textW = (s: string) => s.length * 6.4 + 4;
+  function placeLabels() {
+    labelEpoch = cameraEpoch;
+    // what a label must not cover: every terrace with its people standing, every prop, the gate
+    const solids: Rect[] = [];
+    const rectOf = (pts: Vec2[]): Rect => [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))];
+    for (const t of terraces) solids.push(rectOf(hullOf(t.box, 0, 34)));
+    for (const p of props) solids.push(rectOf(hullOf(p.prop.box, 0, p.prop.height)));
+    const [gx, gy] = gateAt;
+    solids.push(rectOf(hullOf([gx - 2, gy - 7, gx + 2, gy + 7], 0, 14)));
+    const taken: Rect[] = [];
+    const place = (el: SVGTextElement, name: string, box: Box, own: number) => {
+      const [x0, y0, x1, y1] = box;
+      const w = textW(name), h = 14;
+      const front = P(x1, y1, 0), left = P(x0, y1, 0), right = P(x1, y0, 0), back = P(x0, y0, 0);
+      const mid = P((x0 + x1) / 2, (y0 + y1) / 2, 0);
+      // below the front corner, then off either side, then above the back
+      const tries: Array<{ at: Vec2; anchor: "start" | "middle" | "end"; r: Rect }> = [
+        { at: [front[0], front[1] + 14], anchor: "middle", r: [front[0] - w / 2, front[1] + 3, front[0] + w / 2, front[1] + 3 + h] },
+        { at: [left[0] - 6, left[1] + 4], anchor: "end", r: [left[0] - 6 - w, left[1] - 7, left[0] - 6, left[1] + 7] },
+        { at: [right[0] + 6, right[1] + 4], anchor: "start", r: [right[0] + 6, right[1] - 7, right[0] + 6 + w, right[1] + 7] },
+        { at: [mid[0], back[1] - 40], anchor: "middle", r: [mid[0] - w / 2, back[1] - 51, mid[0] + w / 2, back[1] - 37] },
+      ];
+      const score = (r: Rect) => solids.filter((s2, i) => i !== own && overlaps(r, s2)).length * 2 + taken.filter((t) => overlaps(r, t)).length * 3;
+      let best = tries[0]!, bs = Infinity;
+      for (const t of tries) {
+        const sc = score(t.r);
+        if (sc < bs) { bs = sc; best = t; }
+        if (sc === 0) break;
+      }
+      taken.push(best.r);
+      setText(el, name, best.at, best.anchor);
+    };
+    terraces.forEach((t, i) => place(t.label, t.name, t.box, i));
+    place(gate.label, "Outside world", [gx - 2, gy - 7, gx + 2, gy + 7], solids.length - 1);
+  }
+
   /* ---------- drawing ---------- */
   function drawTerrace(tr: TerraceFig, f: Frame, sel: string | null): boolean {
     const s = stats(tr);
@@ -416,8 +473,6 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     const h = tr.h.x;
     const [x0, y0, x1, y1] = tr.box;
     block(f.P, f.front, tr.body, tr.box, 0, h, 2.2, 1.1);
-    const lbl = f.P(x1, y1, 0);
-    setText(tr.label, tr.name.toUpperCase(), [lbl[0], lbl[1] + 14], "middle");
 
     // layers
     const open = tval(tr.open, f.now);
@@ -436,14 +491,13 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
       line(pl.lead, a, b);
       const v =
         i === 0 ? `${s.present}/${s.size}` : i === 1 ? `${Math.round(s.load * 100)}%` : i === 2 ? s.mood.toFixed(2) : String(s.open);
-      setText(pl.text, `${LAYERS[i]!.toUpperCase()}  ${v}`, [b[0] + 4, b[1] + 3]);
+      setText(pl.text, `${LAYER_NAMES[i]} ${v}`, [b[0] + 4, b[1] + 4]);
     });
 
     // people, faded out while the layers are open (their dots are on the people layer)
     const now = f.now;
-    const sorted = [...tr.people].sort((a, b) => nearness(a.x, a.y) - nearness(b.x, b.y));
+    const sorted = tr.sorted ?? (tr.sorted = [...tr.people].sort((a, b) => nearness(a.x, a.y) - nearness(b.x, b.y)));
     for (const p of sorted) {
-      if (p.g.nextSibling !== tr.plates[0]!.g) tr.g.insertBefore(p.g, tr.plates[0]!.g);
       const live = state?.people[p.info.id];
       const act = state?.activity[p.info.id];
       const acting = !!act && act.until > now && act.kind === "act";
@@ -459,12 +513,12 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
       const z = h + Math.max(0, p.lift.x);
       p.g.style.opacity = String((1 - open) * (away ? 0.45 : 1));
       const bright = acting ? (act!.orange ? "sil acc" : "sil hi") : selected || hovered ? "sil hi" : away ? "sil lo dash" : "sil";
-      post(f.P, f.front, p.body, p.x, p.y, 2.3, z, z + 6.2);
+      post(f.P, f.front, p.body, p.x, p.y, 2.6, z, z + 7.5);
       cls(p.body.sil, bright);
-      const hq = f.P(p.x, p.y, z + 9);
-      ball(p.head, f.C, hq, 2.2);
+      const hq = f.P(p.x, p.y, z + 10.6);
+      ball(p.head, f.C, hq, 2.5);
       cls(p.head, bright.replace("sil", "").trim() || "sil");
-      p.at = f.P(p.x, p.y, z + 5);
+      p.at = f.P(p.x, p.y, z + 6);
       flat(p.ring, f.C, f.P(p.x, p.y, h), selected ? 4.6 : 0);
       cls(p.ring, selected ? "nf hi" : "nf lo");
       if (glancing) {
@@ -568,8 +622,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     post(P, front, gate.posts[0]!, gx, gy - 5, 1, 0, 12);
     post(P, front, gate.posts[1]!, gx, gy + 5, 1, 0, 12);
     block(P, front, gate.lintel, [gx - 1.2, gy - 6.2, gx + 1.2, gy + 6.2], 12, 14, 0.4);
-    const gq = P(gx, gy + 6, 0);
-    setText(gate.label, "OUTSIDE", [gq[0], gq[1] + 14], "middle");
+    if (labelEpoch !== cameraEpoch) placeLabels();
     const gateHot = hover?.kind === "gate";
     for (const s of [...gate.posts, gate.lintel]) cls(s.sil, gateHot ? "sil hi" : "sil");
 

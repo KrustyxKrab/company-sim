@@ -174,7 +174,7 @@ export class WorldKernel {
     this.schedule({ at: (day + 1) * MIN_PER_DAY, kind: "day", day: day + 1 });
   }
 
-  private injectInput(inp: ScenarioInput, at: number): NewEvent {
+  private injectInput(inp: ScenarioInput, at: number, origin: "scenario" | "you" = "scenario"): NewEvent {
     const kind = inp.kind;
     return {
       type: EventTypes.inputInjected,
@@ -183,13 +183,13 @@ export class WorldKernel {
       channel: inp.channel,
       audience: inp.to,
       topics: inp.topics,
-      payload: { kind, title: inp.title, body: inp.body, patches: inp.patches, external_sender: inp.from ?? "user" },
+      payload: { kind, title: inp.title, body: inp.body, patches: inp.patches, external_sender: inp.from ?? "user", origin },
     };
   }
 
   /** Ad-hoc injection (Test mode / CLI). */
   async inject(inp: ScenarioInput): Promise<SimEvent> {
-    const [e] = await this.emit([this.injectInput(inp, this.state.now)]);
+    const [e] = await this.emit([this.injectInput(inp, this.state.now, "you")]);
     return e!;
   }
 
@@ -207,7 +207,7 @@ export class WorldKernel {
     const spent = this.o.gateway.meter.cost_usd;
     if (spent >= b.max_spend_usd) return `budget: spent $${spent.toFixed(4)}`;
     if (this.stats.wakes >= b.max_wakes) return `budget: ${this.stats.wakes} wakes`;
-    if ((Date.now() - this.startedWall) / 1000 >= b.max_wall_seconds) return "budget: wall time";
+    if (!this.paced && (Date.now() - this.startedWall) / 1000 >= b.max_wall_seconds) return "budget: wall time";
     return null;
   }
 
@@ -226,6 +226,17 @@ export class WorldKernel {
   }
 
   private stopRequested: string | null = null;
+
+  /**
+   * Paced mode (the live UI): a person is watching, so wall time is theirs and
+   * max_wall_seconds does not apply. Spend and wake budgets still do.
+   */
+  paced = false;
+
+  /** Nothing to react to now or later: no routing, wakes or inputs queued and nobody holding notes for later. */
+  isIdle(): boolean {
+    return !this.hasLiveWork() && !this.anyDigestPending();
+  }
 
   /** Ask a running loop to stop after the current batch (e.g. the user stopped it over MCP). */
   stop(reason = "stopped by user"): void {

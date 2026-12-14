@@ -7,6 +7,17 @@ import type { Clock, Hello, PersonLive, SimEvent } from "./types";
 
 export const EXTERNAL = "@outside";
 
+export type ComposeMode = "message" | "email" | "news";
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/** Simulated minutes to "Mon 09:43". */
+export const timeOf = (t: number) => {
+  const h = Math.floor((t % 1440) / 60), m = Math.floor(t % 60);
+  return `${DAYS[Math.floor(t / 1440) % 7]!.slice(0, 3)} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+};
+/** Simulated minutes to "Day 1, Monday". */
+export const dayOf = (t: number) => `Day ${Math.floor(t / 1440) + 1}, ${DAYS[Math.floor(t / 1440) % 7]}`;
+
 export interface Parcel {
   id: string;
   from: string; // person id or EXTERNAL
@@ -47,6 +58,10 @@ export interface State {
   selected: string | null;
   focusEvent: string | null;
   showThoughts: boolean;
+  /** What the composer is set to; the scene and the start guide preset it. */
+  composer: { mode: ComposeMode; to: string[] };
+  /** The user has sent something this session (the start guide goes away). */
+  started: boolean;
   caption: { text: string; eventId: string; at: number } | null;
 }
 
@@ -64,6 +79,8 @@ let state: State = {
   selected: null,
   focusEvent: null,
   showThoughts: false,
+  composer: { mode: "message", to: [] },
+  started: false,
   caption: null,
 };
 
@@ -108,7 +125,9 @@ function teamOf(id: string): string | null {
 }
 
 function isOrange(e: SimEvent, orange: Set<string>): boolean {
-  return e.source === "user" || (!!e.correlation_id && orange.has(e.correlation_id)) || (!!e.causation_id && orange.has(e.causation_id));
+  // your own input starts a chain; the scenario's scripted inputs do not
+  const yours = e.type === "user.chat" || (e.type === "input.injected" && e.payload.origin === "you");
+  return yours || (!!e.correlation_id && orange.has(e.correlation_id)) || (!!e.causation_id && orange.has(e.causation_id));
 }
 
 /** Plain-language caption for the "what is happening now" line. Returns null for background events. */
