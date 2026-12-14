@@ -29,7 +29,10 @@ describe("pack MCP server", () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ["create_employee", "delete_employee", "get_employee", "list_employees", "list_noise_profiles", "list_teams", "preview_noise", "save_noise_profile", "update_employee", "validate_pack"].sort(),
+      [
+        ...["create_employee", "delete_employee", "get_employee", "list_employees", "list_noise_profiles", "list_teams", "preview_noise", "save_noise_profile", "update_employee", "validate_pack"],
+        ...["list_scenarios", "start_run", "run_status", "pending_turns", "answer_turns", "stop_run", "chat_employee", "get_chat_replies", "read_events", "get_report", "close_world"],
+      ].sort(),
     );
     const create = tools.find((t) => t.name === "create_employee")!;
     expect(Object.keys(create.inputSchema.properties ?? {}).sort()).toEqual(

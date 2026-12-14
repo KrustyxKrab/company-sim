@@ -23,7 +23,8 @@ Without an API key the simulator runs in **offline mode**: deterministic heurist
 every model call, so the whole pipeline (routing, wakes, tools, report) runs for free. Offline
 runs test the machinery, not behaviour; the report says so.
 
-For live runs, bring your own key (copy `.env.example` to `.env` and export it, or set it in your
+To run with no key at all, drive the simulator over MCP and let your AI client do the thinking (see
+[MCP native](#mcp-native)). For live runs from the CLI, bring your own key (copy `.env.example` to `.env` and export it, or set it in your
 shell). The default provider is [OpenCode Zen](https://opencode.ai/docs/zen) pay-per-token:
 
 | Tier | Used for | Default model | $ per 1M in / out |
@@ -127,28 +128,52 @@ pnpm sim validate packs/container-terminal --noise-lib examples/noise
 Extra library folders go in a scenario as `noise_libraries: [../my-profiles]`, or `--noise-lib` on
 the CLI and MCP server. Keep only consented, anonymised data in shared libraries.
 
-## Editing employees over MCP
+## MCP native
 
-`packages/mcp` is an MCP server (stdio) for a Company Pack. Employee tools take exactly the person
-schema, so what you create there is an ordinary `people/<id>.yaml` file.
+The whole simulator is an MCP server (`packages/mcp`, stdio). An AI client can shape the company,
+run scenarios, answer the model calls itself, read the event log and get the report, with no API
+key. The simulator is then the guide, the data layer and the engine; the thinking comes from the
+client. A key is still an option.
 
 ```bash
-pnpm mcp --pack packs/container-terminal [--noise-lib examples/noise]
+pnpm mcp --pack packs/container-terminal [--scenarios scenarios] [--runs .runs] [--noise-lib examples/noise]
+claude mcp add company-sim -- pnpm --dir /path/to/company-sim mcp --pack packs/container-terminal
 ```
 
-| Tool | Does |
-|---|---|
-| `list_employees`, `get_employee` | list (filter by team or manager); one employee as written and as resolved |
-| `create_employee` | new `people/<id>.yaml`; input is the person schema 1:1 |
-| `update_employee` | partial edit (objects merge, arrays replace) or `replace: true` |
-| `delete_employee` | refused while anyone still points at the person |
-| `list_teams` | team ids an employee can join |
-| `list_noise_profiles`, `preview_noise`, `save_noise_profile` | bring-your-own noise library |
-| `validate_pack` | every problem in the pack |
+**Where model calls go** (`models` on `start_run` / `chat_employee`):
 
-Every write is validated first (schema, noise compile, cross references, reporting cycles) and is
-refused with the reasons if it would add a problem; nothing is written then. For Claude Code:
-`claude mcp add company-sim -- pnpm --dir /path/to/company-sim mcp --pack packs/container-terminal`.
+| models | Who thinks | Key |
+|---|---|---|
+| `byok` | provider models via the server's own key, as on the CLI | on the server |
+| `sampling` | the client's model via MCP `sampling/createMessage`; tiers become model preferences (T1 fast and cheap, T3 smart) | none |
+| `client` | the client itself: `pending_turns` returns each call's system and user prompt with the exact JSON shape, `answer_turns` answers it | none |
+| `offline` | deterministic heuristics; tests the machinery only | none |
+| `auto` (default) | `byok` if a key is set, else `sampling` if the client supports it, else `client` | |
+
+Answers go through the same validation as provider replies: bad JSON comes back once with the
+error, cached answers are reused, and the cost is metered as 0 because the client pays. In
+`client` mode T1 calls (glances, summaries, digests) stay on heuristics by default, so the client
+only answers the real employee turns (`heuristic_tiers` changes that). Embeddings are local when
+no key is set. The wall-clock budget is raised to 6 hours for external backends, since a person or
+an assistant is slower than an API.
+
+**Tools**
+
+| Group | Tools |
+|---|---|
+| Company | `list_employees`, `get_employee`, `create_employee`, `update_employee`, `delete_employee`, `list_teams`, `validate_pack` |
+| Personality | `list_noise_profiles`, `preview_noise`, `save_noise_profile` |
+| Runs | `list_scenarios`, `start_run` (with your own `inputs` to test), `run_status`, `stop_run`, `close_world` |
+| Models | `pending_turns`, `answer_turns` |
+| Talk | `chat_employee`, `get_chat_replies` |
+| Data | `read_events`, `get_report` |
+
+Plus the `company-sim://guide` resource, the `simulate` prompt ("test this idea against a simulated
+company") and server instructions, so a client knows the workflow without reading this file.
+
+Employee tools take exactly the person schema, so what you create there is an ordinary
+`people/<id>.yaml` file. Every write is validated first (schema, noise compile, cross references,
+reporting cycles) and refused with the reasons if it would add a problem; nothing is written then.
 
 ## Layout
 
@@ -163,7 +188,7 @@ packages/engine/src
   pack/      Company Pack schema, loader + cross-checks, editor, org graph, ct-sim importer
   scenario/  manifest, report + Change Receipt
 packages/cli   sim validate | noise | run | chat | worlds
-packages/mcp   MCP server: create, edit, list employees and noise profiles
+packages/mcp   MCP server: company editing, runs, model turns (sampling or client), events, reports
 examples/noise             bring-your-own noise examples (Big Five + interview, 16Personalities)
 packs/container-terminal   11 people from ct-sim role data (fictional company)
 scenarios/                 outreach pilot, warning-strike news
