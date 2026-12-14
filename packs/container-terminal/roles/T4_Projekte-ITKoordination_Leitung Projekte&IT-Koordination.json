@@ -1,0 +1,84 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Leitung Projekte/IT-Koordination",
+    "Vorordnung": [
+      "Geschäftsführung TERMINAL_1",
+      "fachliche Weisungsbefugnis, bezogen auf Terminalentwicklung, durch die Leitung des TERMINAL_COMPANY-Bereichs HOL CT (Organisationseinheit Terminalentwicklung)"
+    ],
+    "Nachordnung": "Mitarbeiter Projekte/IT-Koordination",
+    "Stellvertreterregelung": "stellv. Leitung Projekte/IT-Koordination",
+    "Zielsetzung der Funktion / Stelle": [
+      "Aktive Führung der zugeordneten Mitarbeiter",
+      "Verantwortung von Projekten von der Planung über die konzeptionelle Aufbereitung bis zur erfolgreichen Inbetriebnahme in Abstimmung mit den involvierten Fachbereichen",
+      "Förderung eines kontinuierlichen Innovations-, Kostenreduktionsund Verbesserungsprozesses am TERMINAL_1 (Kapazität, Kosten, Qualität, Produktivitäten, Arbeitssicherheit, Nachhaltigkeit, Kommunikation)",
+      "Optimierung der im Unternehmen eingesetzten Werkzeuge, Prozesse und Flächennutzung",
+      "Rechtzeitige Identifizierung und Kommunikation von wirtschaftlichen Potentialen, Risiken oder kritischen Entwicklungen",
+      "Sicherstellung der Auskunftsfähigkeit zu Zahlen, Daten und Fakten",
+      "Verantwortung für die System- und Rechnerlandschaften und Erarbeitung von technischen Lösungs- und Weiterentwicklungsansätzen"
+    ],
+    "Führungsverantwortung der Funktion / Stelle": [
+      "Disziplinarische und fachliche Führung der zugeordneten Mitarbeiter gem. TERMINAL_COMPANY-Führungsleitlinien",
+      "Planung des Ressourceneinsatzes der Stellenmitarbeiter",
+      "Projektleiter"
+    ],
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Allgemein:",
+      "Ansprechpartner für die Konzernbereiche Betrieb, IT, Einkauf & Technik",
+      "Analyse von Prozessen, Betriebsabläufen und Werkzeugen und Ableitung von Verbesserungsmöglichkeiten",
+      "Mitwirkung und interne Ressourcenplanung für terminalübergreifende Projekte",
+      "Definition betrieblicher und administrativer Anforderungen an geplante Realisierungsmaßnahmen inklusive Umsetzung der SollKonzeption von der Spezifikation über die Begleitung bis zur Abnahme",
+      "Kostenstellenplanung inkl. Investitions- und Projektcontrolling",
+      "Wirtschaftlichkeitsrechnungen, Kostenanalysen",
+      "Unterstützung der Geschäftsführung in Vertragsangelegenheiten",
+      "Führen von Mitarbeitergesprächen mit den nachgeordneten Mitarbeitern im Rahmen der allgemeinen Personalführung Terminalentwicklung:",
+      "Verantwortung von Empfehlungen und Entscheidungsvorlagen für die operativen Bereiche und die Geschäftsführung in Fragen der Terminalentwicklung und IT",
+      "Verantwortung der Planung, Koordination und Durchführung von Test- und Inbetriebnahmeaktivitäten und Schulungen",
+      "Verantwortung der Koordination und Steuerung von Projekten, dazu gehören Planung und Verfolgung von Terminen, Budgetüberwachung und Statusberichte",
+      "Pflege und Ausbau der zur Terminalplanung eingesetzten Kalkulationsmodelle, Durchführung von Dimensionierungsberechnungen und Wirtschaftlichkeitsbetrachtungen",
+      "Verantwortung der Modellierung von Geschäftsprozessen"
+    ],
+    "Zeitliche Funktions- / Stellenabdeckung": "Arbeitszeit gemäß kfm. Tarifvertrag",
+    "Abstimmung mit anderen Bereichen und Funktionen des TERMINAL_1": "Enge Abstimmung mit den involvierten Fachabteilungen am TERMINAL_1 sowie aus dem Konzern wie z. B. Betrieb, Einkauf, IT und Technik"
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Erfolgreich abgeschlossenes Studium mit den Schwerpunkten BWL, Wirtschaftsingenieurwesen, Logistik, Wirtschaftsinformatik oder vergleichbaren Inhalten",
+    "Berufserfahrung und Führungserfahrung": [
+      "Führungserfahrung in verantwortlicher Position oder mindestens Führungserfahrung aus Projekten als Projektleiter",
+      "Mehrjährige Erfahrung in der Projektarbeit und/oder im Umfeld Containerumschlag / Logistik sowie IT",
+      "Erfahrung im Umgang mit unterschiedlichen Hierarchieebenen und Interessengruppen sowie der Steuerung von internen und externen in- und ausländischen Lieferanten",
+      "Erfahrung mit der Optimierung und kontinuierlichen Weiterentwicklung komplexer, technologiegestützter Geschäftsprozesse",
+      "Sicherer Umgang mit internen und externen Kunden und Dienstleistern – auch in Verhandlungssituationen"
+    ],
+    "IT-Kenntnisse": [
+      "Fachspezifische Kenntnisse von Softwaresystemen für den Betrieb, die Administration und die Steuerung von Containerterminals",
+      "Sicherer Umgang mit MS-Office, MS-Project und WebAnwendungen",
+      "Erfahrung mit Modellierungstechniken und Sprachen (z.B. BPMN)",
+      "Programmiererfahrung"
+    ],
+    "Methoden-Kenntnisse": [
+      "Erfahrung in der konzeptionellen Entwicklung, strukturierten Darstellung, Umsetzung und Optimierung IT-gestützter Geschäftsprozesse",
+      "Gute Kenntnisse in den Bereichen:",
+      "Moderation",
+      "Gesprächsführung",
+      "Konfliktmanagement",
+      "Projektmanagement",
+      "Qualitätsmanagement",
+      "Ausgeprägte Kenntnisse und Erfahrung in der Umsetzung von Veränderungsprozessen",
+      "Erstellung von Wirtschaftlichkeitsberechnungen"
+    ],
+    "Sprach-Kenntnisse": "Sehr gute Englischkenntnisse",
+    "Spezifische berufliche Kenntnisse": [
+      "Fundierte Kenntnisse der Geschäfts- und Umschlagsprozesse eines Containerterminals und deren kaufmännische Abwicklung sowie dem Informationsaustausch mit den Kunden",
+      "Fundierte Kenntnisse der im Containerumschlag eingesetzten Technologien und Geräte",
+      "Programmier- und Simulationserfahrung"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Führt den Bereich Projekte/IT-Koordination disziplinarisch und fachlich",
+    "Verantwortet Projekte von der Planung über die Konzeption bis zur erfolgreichen Inbetriebnahme",
+    "Fördert kontinuierliche Innovation und ist Ansprechpartner für Betrieb, IT, Einkauf & Technik"
+  ]
+}

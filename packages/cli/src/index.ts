@@ -1,0 +1,128 @@
+// sim: command line for the company simulator.
+//   sim validate <pack>
+//   sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]
+//   sim chat <scenario.yaml> <person-id> [--offline|--live] [--world id]
+//   sim worlds
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { createInterface } from "node:readline/promises";
+import {
+  createSim,
+  createStore,
+  fmtSim,
+  loadPack,
+  loadScenario,
+  mbtiType,
+  PackValidationError,
+  type MessagePayload,
+} from "@company-sim/engine";
+
+const BOOL_FLAGS = new Set(["offline", "live", "quiet"]);
+const argv = process.argv.slice(2);
+const flags = new Map<string, string | true>();
+const positional: string[] = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i]!;
+  if (a.startsWith("--")) {
+    const name = a.slice(2);
+    if (BOOL_FLAGS.has(name)) flags.set(name, true);
+    else flags.set(name, argv[++i] ?? "");
+  } else positional.push(a);
+}
+const opt = (name: string) => {
+  const v = flags.get(name);
+  return typeof v === "string" ? v : undefined;
+};
+const mode = (): "auto" | "offline" | "live" => (flags.has("offline") ? "offline" : flags.has("live") ? "live" : "auto");
+
+async function validate(dir: string) {
+  try {
+    const pack = await loadPack(dir);
+    console.log(`OK  ${pack.company.name} v${pack.company.version}: ${pack.people.length} people, ${pack.org.teams.length} teams, ${pack.company.topics.length} topics`);
+    for (const p of pack.people) console.log(`    ${p.id.padEnd(12)} ${mbtiType(p.noise.mbti)}  ${p.tier}  ${p.role.title}`);
+  } catch (err) {
+    if (err instanceof PackValidationError) {
+      console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+}
+
+async function run(file: string) {
+  const scenario = loadScenario(file);
+  const quiet = flags.has("quiet");
+  const runtime = opt("runtime") as "inproc" | "worker" | undefined;
+  const sim = await createSim({ scenario, mode: mode(), runtime, worldId: opt("world"), log: quiet ? undefined : (l) => console.log(l) });
+  console.log(
+    `world ${sim.worldId} | ${sim.pack.company.name} | ${sim.gateway.offline ? "OFFLINE (no API key: heuristics, no LLM)" : "live models via OpenCode Zen"} | runtime ${runtime ?? scenario.runtime}`,
+  );
+  const how = await sim.kernel.start();
+  console.log(`${how} at ${fmtSim(sim.kernel.now)}`);
+  const stats = await sim.kernel.run();
+  const { markdown, checks } = await sim.report();
+  const outDir = path.resolve(".runs", sim.worldId);
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(path.join(outDir, "report.md"), markdown);
+  console.log(`\nstopped: ${stats.stopReason} at ${fmtSim(sim.kernel.now)}`);
+  console.log(`routed ${stats.routed} events, ${stats.glanced} glances, ${stats.wakes} wakes, $${sim.gateway.meter.cost_usd.toFixed(4)}`);
+  for (const c of checks) console.log(`${c.passed ? "PASS" : "FAIL"}  ${c.label}`);
+  console.log(`report: ${path.relative(process.cwd(), path.join(outDir, "report.md"))}`);
+  await sim.close();
+}
+
+async function chat(file: string, person: string) {
+  const scenario = loadScenario(file);
+  const sim = await createSim({
+    scenario: { ...scenario, inputs: [] },
+    mode: mode(),
+    runtime: "inproc",
+    worldId: opt("world") ?? `chat-${person}-${Date.now()}`,
+  });
+  const p = sim.kernel.org.person(person);
+  if (!p) throw new Error(`unknown person ${person}; try: ${sim.pack.people.map((x) => x.id).join(", ")}`);
+  await sim.kernel.start();
+  console.log(`Chatting with ${p.name}, ${p.role.title}. World ${sim.worldId}. Empty line to quit.`);
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  for (;;) {
+    const text = (await rl.question("you> ")).trim();
+    if (!text) break;
+    const replies = await sim.kernel.chat(person, text);
+    if (replies.length === 0) console.log(`(${p.name} did not answer)`);
+    for (const r of replies) {
+      const who = sim.kernel.org.person(r.source.replace(/^agent:/, ""))?.name ?? r.source;
+      console.log(`${who}> ${(r.payload as unknown as MessagePayload).body}`);
+    }
+  }
+  rl.close();
+  await sim.close();
+}
+
+async function main() {
+  const [cmd, a, b] = positional;
+  switch (cmd) {
+    case "validate":
+      return validate(a ?? "packs/container-terminal");
+    case "run":
+      if (!a) throw new Error("usage: sim run <scenario.yaml>");
+      return run(a);
+    case "chat":
+      if (!a || !b) throw new Error("usage: sim chat <scenario.yaml> <person-id>");
+      return chat(a, b);
+    case "worlds": {
+      const store = await createStore(path.resolve(".runs"));
+      for (const w of await store.listWorlds()) console.log(w);
+      return;
+    }
+    default:
+      console.log(
+        "usage:\n  sim validate <pack>\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim worlds",
+      );
+  }
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

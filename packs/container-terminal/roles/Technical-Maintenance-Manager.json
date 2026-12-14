@@ -1,0 +1,58 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Technical Maintenance Manager",
+    "Vorordnung": "Leitung Betrieb",
+    "Nachordnung": [
+      "Arbeitsplaner Instandhaltung",
+      "Elektrotechniker Instandhaltung",
+      "Mehrgerätefahrer Material- und Hebetechnik"
+    ],
+    "Zielsetzung der Funktion / Stelle": "Sicherstellung einer sicheren, zuverlässigen und effizienten technischen Verfügbarkeit von Anlagen und Equipment durch Planung, Steuerung und kontinuierliche Optimierung von Wartungs- und Instandhaltungsmaßnahmen.",
+    "Führungsverantwortung der Funktion / Stelle": "Fachliche und disziplinarische Führung von interdisziplinären Wartungs- und Instandhaltungsteams sowie Steuerung externer Dienstleister",
+    "Unternehmerische Aufgaben": "Planung und Steuerung von Investitionsprojekten, Optimierung von Wartungskosten sowie Sicherstellung nachhaltiger und effizienter Anlagenstrategien.",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Steuerung und Überwachung von elektrischen, mechanischen und strukturellen Wartungsarbeiten",
+      "Sicherstellung der Einhaltung gesetzlicher und regulatorischer Anforderungen im Wartungsbereich",
+      "Verantwortung für Sicherheitsmanagement und Präventionsmaßnahmen in der Instandhaltung",
+      "Planung und Umsetzung von Reparaturen, Modernisierungen und technischen Verbesserungen",
+      "Koordination und Steuerung externer Dienstleister und Lieferanten",
+      "Sicherstellung der Verfügbarkeit kritischer Ersatzteile und Komponenten",
+      "Zusammenarbeit mit operativen Bereichen zur Planung und Durchführung von Wartungsarbeiten",
+      "Erstellung, Pflege und Überwachung technischer Dokumentation",
+      "Analyse von Anlagenperformance und Ableitung von Optimierungsmaßnahmen",
+      "Überwachung und Verbesserung von KPIs wie Verfügbarkeit, Zuverlässigkeit und Wartungseffizienz"
+    ],
+    "Unregelmäßig wiederkehrende bzw. bedarfsabhängige fachliche Aufgaben": "Leitung von Großprojekten, Durchführung von Risikoanalysen sowie Mitwirkung an strategischen Initiativen und technischen Innovationen",
+    "Zeitliche Funktions- / Stellenabdeckung": "Arbeitszeit gemäß betrieblichen Anforderungen sowie projekt- und störungsabhängigen Einsatzzeiten",
+    "Abstimmung mit anderen Bereichen und Funktionen": "Enge Zusammenarbeit mit Betrieb, Planung, Sicherheit, Engineering sowie externen Partnern"
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Abgeschlossenes Studium im Bereich Ingenieurwesen (z. B. Elektrotechnik, Maschinenbau) oder vergleichbare Qualifikation",
+    "Berufserfahrung und Führungserfahrung": "Mehrjährige Erfahrung im technischen Betrieb, Instandhaltungsmanagement oder Anlagenmanagement sowie Führungserfahrung",
+    "IT-Kenntnisse": [
+      "Kenntnisse in Wartungs- und Instandhaltungssystemen",
+      "Grundkenntnisse in Automatisierungs- und Steuerungssystemen",
+      "Gute Kenntnisse in MS Office und Datenanalyse-Tools"
+    ],
+    "Methoden-Kenntnisse": "Kenntnisse in Lean-Methoden, Ursachenanalyse (z. B. RCA), KPI-Steuerung sowie Projektmanagement",
+    "Sprach-Kenntnisse": "Sehr gute Kenntnisse in Englisch sowie weitere Sprachkenntnisse von Vorteil",
+    "Spezifische berufliche Kenntnisse": [
+      "Fundierte Kenntnisse in elektrischen, mechanischen und industriellen Systemen",
+      "Verständnis von Wartungsstrategien wie zustandsbasierter Instandhaltung",
+      "Fähigkeit zur Interpretation technischer Zeichnungen und Schaltpläne",
+      "Kenntnisse in Sicherheits- und Arbeitsschutzstandards",
+      "Erfahrung im Umgang mit Automatisierungs- und Steuerungssystemen",
+      "Erfahrung in der Steuerung von Dienstleistern und technischen Audits",
+      "Kenntnisse in Performancekennzahlen und deren Analyse"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Führt interdisziplinäre Wartungs-/Instandhaltungsteams und steuert externe Dienstleister",
+    "Sichert die technische Verfügbarkeit der Anlagen mit hoher Sicherheits- und Qualitätsorientierung",
+    "Steuert Wartungs- und Investitionskosten nach Kosten-Nutzen und langfristiger Effizienz",
+    "Treibt Digitalisierung und kontinuierliche Verbesserung der Instandhaltung voran"
+  ]
+}

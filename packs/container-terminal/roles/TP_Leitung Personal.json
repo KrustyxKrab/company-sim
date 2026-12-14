@@ -1,0 +1,83 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Leitung Personal",
+    "Vorordnung": "Bereichsleitung Personalmanagement (HOL-P) der TERMINAL_COMPANY",
+    "Nachordnung": [
+      "Mitarbeiter Personaladministration",
+      "Mitarbeiter Gesundheit/Soziales",
+      "Mitarbeiter Ausbildung",
+      "Auszubildende des TERMINAL_1"
+    ],
+    "Stellvertreterregelung": "Geschäftsführung & Bereichsleitung Personalmanagement (HOL-P) der TERMINAL_COMPANY",
+    "Zielsetzung der Funktion / Stelle": [
+      "Aktive Führung der zugeordneten Mitarbeiter",
+      "Beratung und Unterstützung der Vorgesetzten und Mitarbeiter in arbeitsrechtlichen Belangen",
+      "Umsetzung einer quantitativen und qualitativen Personalbedarfsdeckung für den zugeordneten Betreuungsbereich",
+      "Durchführung von personellen Aktivitäten vom Vertragsbeginn bis zum Ende des Arbeitsverhältnisses eines Mitarbeiters",
+      "verantwortliche Vertretung des Unternehmens in allen Verhandlungen mit Arbeitnehmervertretungen, insbesondere mit dem im Unternehmen gewählten Betriebsrat"
+    ],
+    "Führungsverantwortung der Funktion / Stelle": "Disziplinarische und fachliche Führung der zugeordneten Mitarbeiter gem. TERMINAL_COMPANY-Führungsleitlinien",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Leiten und Führen der Abteilungen Terminal Personal (TP 1), der Gesundheit und Soziales (TP 2) und der gewerblichen Ausbildung (TP 3)",
+      "Verantwortliche Vertretung des Unternehmens in allen Verhandlungen mit Arbeitnehmervertretungen, insbesondere mit dem im Unternehmen gewählten Betriebsrat",
+      "Entwicklung und Gestaltung von das Unternehmen betreffenden Betriebsvereinbarungen und Tarifverträgen sowie von Verträgen aller Art mit Arbeitnehmern",
+      "Beratung der Geschäftsführung und der Führungskräfte bei allen Personalangelegenheiten",
+      "Rechtliche Bewertung von Entwürfen der Arbeitnehmervertretungen für Betriebsvereinbarungen und Tarifverträge und Erstellen von Handlungsempfehlungen für die Geschäftsführung in Bezug auf die Forderungen der Arbeitnehmervertretungen",
+      "Eigenverantwortliche Koordination und Durchführung des gesamten internen und externen Personalbeschaffungsprozesses unter Einbeziehung der Fachabteilungen",
+      "Vertretung des Unternehmens in arbeitsgerichtlichen Urteils- und Beschlussverfahren (in zweiter Instanz in Zusammenarbeit mit externen Anwälten)",
+      "Information der Geschäftsführung und der Mitarbeiter der Abteilung Terminal Personal über aktuelle Gesetzesänderungen und wichtige Urteile auf dem Gebiet des Arbeitsrechts",
+      "Vor-Ort-Unterstützung der betrieblichen Führungskräfte und Beantwortung von Sachfragen",
+      "Schulung bzw. Information der Führungskräfte und Mitarbeiter des Unternehmens zu relevanten Themen",
+      "Umsetzen personeller Maßnahmen unter Berücksichtigung der tariflichen Bedingungen",
+      "Begleitung der Fachbereiche bei der Umsetzung organisatorischer Veränderungen",
+      "Erstellung der Quartalsmeldung an Drittdienstleister",
+      "Durchführung der Gefährdungsbeurteilung psychischer Belastungen und Ableitung/Umsetzung von Maßnahmen",
+      "Abstimmung aller personalrelevanten Themen mit dem GHB in Zusammenarbeit mit der Betriebsleitung",
+      "Personalverantwortung für die Gesellschaft HVCC (FLZ/NTK) + TERMINAL_COMPANY-Schwimmkrane"
+    ],
+    "Unregelmäßig wiederkehrende bzw. bedarfsabhängige fachliche Aufgaben": "Weitere Aufgaben auf Weisung des Vorgesetzen",
+    "Zeitliche Funktions- / Stellenabdeckung": "Wöchentliche Arbeitszeit (Mo.-Fr.) von 40 Stunden",
+    "Abstimmung mit anderen Bereichen und Funktionen des TERMINAL_1": [
+      "Enge Abstimmung mit den Verantwortlichen der Betreuungsbereiche",
+      "Enge Abstimmung mit den Fachverantwortlichen im Zentralbereich Personalmanagement insbesondere zu übergeordneten Themen wie beispielsweise Personalentwicklung und betriebliche Altersvorsorge"
+    ]
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Erfolgreich abgeschlossenes Studium (bspw. BWL, Psychologie, Jura) mit Diplom oder Masterabschluss oder eine vergleichbare abgeschlossene Ausbildung mit entsprechender Zusatzqualifikation",
+    "Berufserfahrung und Führungserfahrung": [
+      "fundierte Berufserfahrung im Personalwesen",
+      "vertiefte Kenntnisse des deutschen Individual- und Kollektivarbeitsrechts",
+      "ausgeprägte erworbene Berufserfahrung auf dem Gebiet der Zusammenarbeit mit Arbeitnehmervertretungen und Gewerkschaften sowie auf dem Gebiet der arbeitsrechtlichen Vertragsgestaltung"
+    ],
+    "IT-Kenntnisse": [
+      "Fundierte EDV-Kenntnisse im Umgang mit gängiger Bürosoftware (MS-Office-Programme, E-Mail, Internet)",
+      "Grundkenntnisse in SAP"
+    ],
+    "Methoden-Kenntnisse": [
+      "Sehr gutes sprachliches Ausdrucksvermögen - Sehr gute Kenntnisse in den Bereichen:",
+      "Moderation",
+      "Gruppendynamische Prozesse",
+      "Gesprächsführung",
+      "Konfliktmanagement • Projektmanagement",
+      "Sehr gutes Zeit- und Selbstmanagement",
+      "Kenntnisse in der Gestaltung und Umsetzung von Veränderungsprozessen"
+    ],
+    "Sprach-Kenntnisse": "Gute Englisch Kenntnisse",
+    "Spezifische berufliche Kenntnisse": [
+      "Fundierte Kenntnisse der Geschäfts- und Umschlagsprozesse eines Containerterminals und deren Bedeutung in der Logistikkette",
+      "Verhandlungsgeschick und Kompromissbereitschaft",
+      "Vertiefte Grundlagen Arbeits- und Tarifrecht",
+      "Vertiefte Grundlagen Betriebsverfassungsrecht",
+      "Sehr gute betriebswirtschaftliche Kenntnisse",
+      "Gute Kenntnisse im Bereich Arbeitssicherheit"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Führt die Personalabteilungen (Personal, Gesundheit & Soziales, gewerbliche Ausbildung) disziplinarisch und fachlich",
+    "Berät Führungskräfte und Mitarbeiter in arbeitsrechtlichen Belangen und sichert die Personalbedarfsdeckung",
+    "Vertritt das Unternehmen in Verhandlungen mit Arbeitnehmervertretungen/Betriebsrat"
+  ]
+}

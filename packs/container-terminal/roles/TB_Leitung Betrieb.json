@@ -1,0 +1,78 @@
+{
+  "_stakeholder": {
+    "type": "container_terminal"
+  },
+  "Funktionsbeschreibung": {
+    "Stellenbezeichnung": "Leitung Betrieb",
+    "Vorordnung": "Geschäftsführung",
+    "Nachordnung": [
+      "Leitung Einteilung",
+      "Leitung Terminalsteuerzentrale",
+      "Leitung Lademeister",
+      "Mitarbeiter Disposition"
+    ],
+    "Stellvertreterregelung": "Geschäftsführung",
+    "Zielsetzung der Funktion / Stelle": [
+      "Aktive Führung der zugeordneten Mitarbeiter",
+      "Planung und Überwachung der Betriebsabläufe",
+      "Aktive Gestaltung von positiven Kundenbeziehungen",
+      "Beobachtung und Beurteilung neuer Entwicklungen im Kaiumschlag",
+      "Mitwirkung und Mitgestaltung bei der Entwicklung von Organisationskonzepten",
+      "Einhaltung und Überwachung sämtlicher Arbeitssicherheitsvorschriften und der UVV"
+    ],
+    "Führungsverantwortung der Funktion / Stelle": "Disziplinarische und fachliche Führung der zugeordneten Mitarbeiter gem. TERMINAL_COMPANY-Führungsleitlinien",
+    "Regelmäßig wiederkehrende fachliche Aufgaben": [
+      "Bewertung der operativen Kennzahlen für den eigenen Verantwortungsbereich und Einleitung von Maßnahmen",
+      "Planung der Abfertigung und Prioritätensetzung in Abstimmung mit der Geschäftsführung, den Fachbereichen und Kunden",
+      "Mitwirkung bei der Sicherstellung der Verfügbarkeit der notwendigen Ressourcen und Arbeitsmittel",
+      "Mitwirkung bei der Budget- und Investitionsplanung",
+      "Aufnahme, Weiterleitung und Reduzierung von Kundenbeschwerden",
+      "Abstimmung der Personal- und Gerätebestellung inkl. umschlagsbezogener Abläufe in Übereinkunft mit den Fachbereichen",
+      "Kontrollieren kostengünstiger Bestellungen sowie von in- und externen Zusatzkräften im Umschlagsgeschehen",
+      "Analyse von betrieblichen Kennzahlen/Statistiken und Ableitung von Optimierungspotenzialen",
+      "Beurteilung der Kostenentwicklung, Absprache geeigneter Maßnahmen mit der Geschäftsführung und den Fachbereichen",
+      "Überprüfung von Rechnungen auf rechnerische und sachliche Richtigkeit",
+      "Überwachung der Arbeiten aller für das Unternehmen in diesem Bereich tätigen Zentralbereiche des Konzerns und beschäftigten Subunternehmer",
+      "Erstellung von Betriebsanweisungen",
+      "Ansprechpartner für die Planung und Durchführung von Personalentwicklungsmaßnahmen",
+      "Führen von Mitarbeitergesprächen mit den nachgeordneten Mitarbeitern im Rahmen der allgemeinen Personalführung"
+    ],
+    "Zeitliche Funktions- / Stellenabdeckung": "Wöchentliche Arbeitszeit (Mo.-Fr.) von 40 Stunden",
+    "Abstimmung mit anderen Bereichen und Funktionen des TERMINAL_1": "Enge Abstimmung mit den anderen Bereichen des TERMINAL_1, insbesondere mit dem Bereich Technik"
+  },
+  "Fachliches Anforderungsprofil": {
+    "Qualifikation (Aus- und Weiterbildung)": "Erfolgreich abgeschlossenes Studium mit den Schwerpunkten Logistik, Nautik, BWL, Ingenieurwesen oder mit vergleichbaren Inhalten",
+    "Berufserfahrung und Führungserfahrung": [
+      "Mehrjährige Erfahrung in einer verantwortlichen Position in der Hafenwirtschaft, Logistik oder vergleichbaren Branchen",
+      "Sicherer Umgang mit Kunden und externen Partnern – auch in Verhandlungssituationen",
+      "Große Erfahrung mit der Optimierung und kontinuierlichen Weiterentwicklung eines verantworteten Bereichs",
+      "Erfolgreiche Führung in Hierarchiestrukturen und von heterogenen Mitarbeitergruppen"
+    ],
+    "IT-Kenntnisse": [
+      "Fundierte Kenntnisse der eingesetzten IT-Systeme und ihres übergreifenden Zusammenspiels in der Abwicklung der operativen Geschäftsprozesse",
+      "Sicherer Umgang mit MS-Office"
+    ],
+    "Methoden-Kenntnisse": [
+      "Praktische Erfahrung in der konzeptionellen Entwicklung, strukturierter Umsetzung und Optimierung von Geschäftsprozessen - Gute Kenntnisse in den Bereichen:",
+      "Moderation",
+      "Gruppendynamische Prozesse",
+      "Gesprächsführung",
+      "Konfliktmanagement • Projektmanagement",
+      "Kenntnisse in der Gestaltung und Umsetzung von Veränderungsprozessen"
+    ],
+    "Sprach-Kenntnisse": "Sehr gute Englischkenntnisse",
+    "Spezifische berufliche Kenntnisse": [
+      "Fundierte Kenntnisse der Geschäfts- und Umschlagsprozesse eines Containerterminals und deren Bedeutung in der Logistikkette",
+      "Sicherer Umgang im geschäftlichen Kontext mit anderen Kulturkreisen",
+      "Fundierte Kenntnisse über die funktionale Nutzung und Bedienung der eingesetzten Umschlagsgeräte und –systeme (CB, VC, Datenfunk, etc.)",
+      "Sehr gute betriebswirtschaftliche Kenntnisse",
+      "Kenntnisse im Arbeits- und Tarifrecht",
+      "Kenntnisse im Bereich Arbeitssicherheit"
+    ]
+  },
+  "Haltung & Schwerpunkte": [
+    "Führt den Betrieb disziplinarisch und fachlich und verantwortet Betriebsabläufe und operative Kennzahlen",
+    "Gestaltet aktiv Kundenbeziehungen und setzt Abfertigungsprioritäten mit Geschäftsführung, Fachbereichen und Kunden",
+    "Wirkt an Organisationskonzepten sowie Budget- und Investitionsplanung mit und beobachtet Entwicklungen im Kaiumschlag"
+  ]
+}
