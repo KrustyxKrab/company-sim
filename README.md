@@ -11,15 +11,18 @@ next, on top of the same event log.
 
 ## Quick start: out of the box
 
+Needs Node 22+. Then:
+
 ```bash
 git clone https://github.com/KrustyxKrab/company-sim && cd company-sim
-pnpm onboard          # installs, then shows how to connect your AI client
+claude                # or open the folder in any MCP client
 ```
 
-Open the folder in Claude Code (the repo's `.mcp.json` registers the `company-sim` MCP server), or add
-the server to any MCP client with the snippet `pnpm sim init` prints. Then say *"Set up the company
-simulator for my company"* or use the server's `setup` prompt. The guided setup (`setup_status`)
-walks through:
+That's it: the repo's `.mcp.json` starts the `company-sim` MCP server through `scripts/mcp.mjs`,
+which installs dependencies on first start (one time, via corepack's pnpm). Approve the server when
+your client asks, then say *"Set up the company simulator for my company"* or use the server's
+`setup` prompt. For other clients, `pnpm onboard` (or `node scripts/mcp.mjs` as the server
+command) prints the config to paste. The guided setup (`setup_status`) walks through:
 
 1. **Company**: name, mission, culture, teams, key numbers, topics (`create_company`)
 2. **People**: roles, approval limits, reporting lines, personalities, ideally from real MBTI,
@@ -214,9 +217,16 @@ client. A key is still an option.
 ```bash
 pnpm mcp                                   # workspace mode: setup_status creates or selects a company
 pnpm mcp --pack packs/container-terminal   # start with one company active
-pnpm mcp --http 0.0.0.0:8787               # Streamable HTTP at /mcp for hosted use (needs SIM_MCP_TOKEN)
+pnpm mcp --http                            # Streamable HTTP at /mcp on 0.0.0.0:$PORT (default 8787); needs SIM_MCP_TOKEN
 docker compose -f deploy/docker-compose.yml up -d   # same, with Postgres for durable event logs
 ```
+
+**Hosted configuration** is two values: `SIM_MCP_TOKEN` (required) and optionally a provider key;
+`DATABASE_URL` switches run logs to Postgres (the compose file sets it). Sessions share one
+workspace and run list, so a client that reconnects finds its runs again. Clients that send headers
+(Claude Code: `claude mcp add --transport http company-sim https://<host>/mcp --header "Authorization: Bearer <token>"`,
+Cursor, VS Code, SDKs) work today. Claude's web and mobile apps connect custom connectors with OAuth
+or no auth (a fixed header is a limited beta), and this server has no OAuth sign-in yet.
 
 **Where model calls go** (`models` on `start_run` / `chat_employee`):
 

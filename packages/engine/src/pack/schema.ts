@@ -33,6 +33,31 @@ export const BIAS_NAMES = [
 ] as const;
 export type BiasName = (typeof BIAS_NAMES)[number];
 
+export const GROUNDING_SOURCES = ["given", "mbti", "big_five", "hexaco", "interview", "profile", "sampled", "default"] as const;
+
+/**
+ * What a person's personality is grounded on, for people to inspect (UI,
+ * reports, MCP). Filled by the noise compiler; never hand-written.
+ */
+export const NoiseGroundingSchema = z.object({
+  /** real_data: tests or interviews; mbti_only: just an MBTI result; sampled: generated; hand_written: typed in. */
+  basis: z.enum(["real_data", "mbti_only", "mixed", "sampled", "hand_written"]),
+  /** One sentence for people. */
+  summary: z.string(),
+  sources: z.array(z.object({ kind: z.enum(["mbti", "big_five", "hexaco", "interview", "profile", "sampled", "given"]), label: z.string() })),
+  /** Per field path (mbti.introversion, traits.risk_appetite, biases.anchoring, slips.delay, voice, private_goal). */
+  fields: z.record(
+    z.object({
+      value: z.union([z.number(), z.string(), z.array(z.string())]),
+      source: z.enum(GROUNDING_SOURCES),
+      confidence: z.enum(["high", "medium", "low"]),
+      why: z.string(),
+      evidence: z.string().optional(),
+    }),
+  ),
+});
+export type NoiseGrounding = z.infer<typeof NoiseGroundingSchema>;
+
 export const NoiseProfileSchema = z.object({
   archetype: z.string().optional(),
   mbti: MbtiSchema,
@@ -61,6 +86,8 @@ export const NoiseProfileSchema = z.object({
   /** Hidden agenda / private goal, never shown to others. */
   private_goal: z.string().optional(),
   provenance: z.record(z.string()).default({}),
+  /** Filled by the noise compiler: what every value is grounded on. */
+  grounding: NoiseGroundingSchema.optional(),
 });
 export type NoiseProfile = z.infer<typeof NoiseProfileSchema>;
 

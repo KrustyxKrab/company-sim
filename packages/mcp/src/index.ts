@@ -1,6 +1,7 @@
 #!/usr/bin/env -S npx tsx
 // sim-mcp: the company simulator as an MCP server.
-//   sim-mcp [--pack packs/<id>] [--root .] [--scenarios dir] [--runs dir] [--noise-lib dir]... [--http host:port]
+//   sim-mcp [--pack packs/<id>] [--root .] [--scenarios dir] [--runs dir] [--noise-lib dir]... [--http [host:]port]
+// `--http` alone listens on 0.0.0.0:$PORT (default 8787), as container hosts expect.
 // With no --pack, the server starts in workspace mode: the guided setup
 // (setup_status, the `setup` prompt) creates or selects a company.
 // Default transport is stdio (your AI client starts the server). --http
@@ -16,7 +17,7 @@ import path from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { createSimServer, type ServerOptions } from "./server.ts";
+import { createShared, createSimServer, type ServerOptions } from "./server.ts";
 
 const argv = process.argv.slice(2);
 const opts: ServerOptions = { pack: process.env.SIM_PACK, noiseLibraries: (process.env.SIM_NOISE_LIBS ?? "").split(path.delimiter).filter(Boolean) };
@@ -28,7 +29,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (argv[i] === "--noise-lib") opts.noiseLibraries!.push(v());
   else if (argv[i] === "--scenarios") opts.scenariosDir = v();
   else if (argv[i] === "--runs") opts.runsDir = v();
-  else if (argv[i] === "--http") httpAddr = v();
+  else if (argv[i] === "--http") httpAddr = argv[i + 1] && !argv[i + 1]!.startsWith("--") ? v() : "auto";
   else {
     console.error(`unknown option ${argv[i]}\nusage: sim-mcp [--pack dir] [--root dir] [--scenarios dir] [--runs dir] [--noise-lib dir]... [--http host:port]`);
     process.exit(1);
@@ -41,6 +42,8 @@ if (!httpAddr) {
   // stdout carries the protocol; log to stderr only.
   console.error(`company-sim MCP server (stdio)${opts.pack ? `: pack ${path.resolve(opts.pack)}` : ": workspace mode, call setup_status"}`);
 } else {
+  // "--http" alone: all interfaces on $PORT (what container hosts set) or 8787.
+  if (httpAddr === "auto") httpAddr = `0.0.0.0:${process.env.PORT ?? 8787}`;
   const [host, portStr] = httpAddr.includes(":") ? httpAddr.split(/:(?=\d+$)/) : ["127.0.0.1", httpAddr];
   const port = Number(portStr);
   const token = process.env.SIM_MCP_TOKEN;
@@ -55,7 +58,9 @@ if (!httpAddr) {
     const want = Buffer.from(`Bearer ${token}`);
     return got.length === want.length && timingSafeEqual(got, want);
   };
-  // One MCP server per session: each client gets its own runs and turn queue.
+  // One MCP server per session over one shared workspace and run manager, so
+  // a client that reconnects (or a second client) sees the same runs.
+  const shared = createShared(opts);
   const sessions = new Map<string, StreamableHTTPServerTransport>();
   const readBody = (req: http.IncomingMessage) =>
     new Promise<unknown>((resolve, reject) => {
@@ -91,7 +96,7 @@ if (!httpAddr) {
           t.onclose = () => {
             if (t.sessionId) sessions.delete(t.sessionId);
           };
-          await createSimServer(opts).connect(t);
+          await createSimServer(opts, shared).connect(t);
           transport = t;
         }
         await transport.handleRequest(req, res, body);

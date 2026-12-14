@@ -85,8 +85,12 @@ export class RunManager {
   readonly turns: ClientTurnQueue;
   private runs = new Map<string, Run>();
 
+  /**
+   * One manager can serve many MCP sessions (HTTP): runs, worlds and the turn
+   * queue are shared, so a client that reconnects finds its runs again. Each
+   * run samples through the session that started it.
+   */
   constructor(
-    private readonly server: Server,
     private readonly opts: { runsDir?: string; noiseLibraries?: string[]; turnTimeoutMs?: number } = {},
   ) {
     this.turns = new ClientTurnQueue({ timeoutMs: opts.turnTimeoutMs });
@@ -97,8 +101,8 @@ export class RunManager {
   }
 
   /** Resolve "auto" against what is available right now. */
-  resolveModels(choice: ModelChoice): Exclude<ModelChoice, "auto"> {
-    const canSample = !!this.server.getClientCapabilities()?.sampling;
+  resolveModels(choice: ModelChoice, server: Server): Exclude<ModelChoice, "auto"> {
+    const canSample = !!server.getClientCapabilities()?.sampling;
     if (choice === "sampling" && !canSample) throw new Error("this MCP client does not support sampling; use models: client (client turns) or byok");
     if (choice === "byok" && !hasAnyKey()) throw new Error("no provider key set on the server (e.g. OPENCODE_API_KEY); use models: sampling or client");
     if (choice !== "auto") return choice;
@@ -106,7 +110,7 @@ export class RunManager {
     return canSample ? "sampling" : "client";
   }
 
-  async start(o: {
+  async start(server: Server, o: {
     scenarioFile: string;
     kind: "run" | "chat";
     models: ModelChoice;
@@ -120,7 +124,7 @@ export class RunManager {
     replaceInputs?: boolean;
     task?: string;
   }): Promise<Run> {
-    const models = this.resolveModels(o.models);
+    const models = this.resolveModels(o.models, server);
     const loaded = loadScenario(o.scenarioFile);
     const base: Scenario = { ...loaded, noiseLibraryDirs: [...(loaded.noiseLibraryDirs ?? []), ...(this.opts.noiseLibraries ?? [])] };
     const external = models === "sampling" || models === "client";
@@ -147,7 +151,7 @@ export class RunManager {
       runsDir: this.runsDir,
       runtime: o.runtime ?? "inproc",
       mode: models === "offline" ? "offline" : models === "byok" ? "live" : "auto",
-      external: models === "sampling" ? samplingCompleter(this.server) : models === "client" ? this.turns.completer(world) : undefined,
+      external: models === "sampling" ? samplingCompleter(server) : models === "client" ? this.turns.completer(world) : undefined,
       heuristicTiers,
     });
     const run: Run = {

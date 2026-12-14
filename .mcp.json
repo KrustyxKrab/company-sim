@@ -2,7 +2,7 @@
   "mcpServers": {
     "company-sim": {
       "command": "node",
-      "args": ["--import", "tsx", "packages/mcp/src/index.ts"]
+      "args": ["scripts/mcp.mjs"]
     }
   }
 }

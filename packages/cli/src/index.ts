@@ -80,9 +80,8 @@ function noise(file: string) {
 
 function init() {
   const root = path.resolve(".");
-  const tsx = path.join(root, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx");
-  const entry = path.join(root, "packages", "mcp", "src", "index.ts");
-  const server = { command: tsx, args: [entry, "--root", root] };
+  const launcher = path.join(root, "scripts", "mcp.mjs");
+  const server = { command: "node", args: [launcher] };
   const desktop =
     process.platform === "darwin"
       ? "~/Library/Application Support/Claude/claude_desktop_config.json"
@@ -92,13 +91,15 @@ function init() {
   console.log(`company-sim MCP server, ready to connect. No API key needed: your AI client does the thinking.
 
 Claude Code: open this folder; .mcp.json already registers "company-sim". Or from anywhere:
-  claude mcp add company-sim -- ${tsx} ${entry} --root ${root}
+  claude mcp add company-sim -- node ${launcher}
 
-Claude Desktop, Cursor, VS Code and other MCP clients: add this server to the client's MCP config
+Claude Desktop, Cursor, VS Code and other MCP clients: add this to the client's MCP config
 (Claude Desktop: ${desktop}):
 ${JSON.stringify({ mcpServers: { "company-sim": server } }, null, 2)}
 
-Hosted (web and mobile clients): pnpm mcp --http 0.0.0.0:8787 with SIM_MCP_TOKEN set, or the Dockerfile.
+Hosted: docker compose -f deploy/docker-compose.yml up -d (set SIM_MCP_TOKEN in deploy/.env),
+or any container host with the Dockerfile; then connect to https://<host>/mcp with
+"Authorization: Bearer <token>".
 
 Then ask your AI client: "Set up the company simulator for my company" (or use its \`setup\` prompt).`);
 }

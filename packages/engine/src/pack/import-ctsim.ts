@@ -83,6 +83,8 @@ export function importCtSimJob(spec: ImportSpec, seed: string): Person {
         role: `ct-sim job description ${spec.sourceRel}`,
         mbti: `sampled (seed ${seed}) with role-informed priors; replace with real MBTI results`,
         biases: `sampled (seed ${seed})`,
+        traits: `sampled (seed ${seed}); replace with Big Five or interview results`,
+        slips: "importer defaults, not person-specific",
       },
     },
   };

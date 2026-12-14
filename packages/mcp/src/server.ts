@@ -11,7 +11,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { NewCompanySchema, NoiseSourceSchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
+import { NewCompanySchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
@@ -40,6 +40,11 @@ export interface ServerOptions extends WorkspaceOptions {
   turnTimeoutMs?: number;
 }
 
+/** The full noise schema is in create_employee's input; repeating it here would triple the tool list's size. */
+const NoiseArg = z
+  .record(z.unknown())
+  .describe("A noise source, same fields as create_employee's `noise` (mbti, big_five, hexaco, interview, profile, traits, biases, slips, voice, private_goal). Validated on the server.");
+
 const NOISE_HELP =
   "`noise` is any noise source: a full profile (mbti as four 0..1 preference strengths, traits, biases, slips, voice), " +
   "or real personality data that is compiled into one: `mbti` as a letter type (\"INTJ\", \"ENFP-T\") or test percentages with `range: [0, 100]`, " +
@@ -50,10 +55,9 @@ const NOISE_HELP =
  * The company simulator as one MCP server. Works with no company yet: the
  * guided setup (setup_status, the `setup` prompt) creates and selects one.
  */
-export function createSimServer(opts: ServerOptions = {}): McpServer {
-  const ws = new Workspace(opts);
+export function createSimServer(opts: ServerOptions = {}, shared?: Shared): McpServer {
+  const { ws, runs } = shared ?? createShared(opts);
   const server = new McpServer({ name: "company-sim", version: "0.3.0" }, { instructions: GUIDE.instructions });
-  const runs = new RunManager(server.server, { runsDir: ws.runsDir, noiseLibraries: ws.noiseLibraries, turnTimeoutMs: opts.turnTimeoutMs });
   registerCompanyTools(server, ws);
   registerSimTools(server, runs, ws.scenariosDir);
   registerSetupTools(server, ws, runs);
@@ -158,7 +162,7 @@ export function createSimServer(opts: ServerOptions = {}): McpServer {
     {
       title: "Preview noise",
       description: "Compile a noise source without saving it and return the resulting profile with provenance. " + NOISE_HELP,
-      inputSchema: { noise: NoiseSourceSchema },
+      inputSchema: { noise: NoiseArg },
       annotations: { readOnlyHint: true },
     },
     async ({ noise }) => guard(() => ws.editor().previewNoise(noise)),
@@ -169,7 +173,7 @@ export function createSimServer(opts: ServerOptions = {}): McpServer {
     {
       title: "Save noise profile",
       description: "Save a noise source as noise/<id>.yaml in the pack, e.g. from a personality test or interview, so employees can reuse it. " + NOISE_HELP,
-      inputSchema: { id: z.string(), noise: NoiseSourceSchema, overwrite: z.boolean().default(false) },
+      inputSchema: { id: z.string(), noise: NoiseArg, overwrite: z.boolean().default(false) },
     },
     async ({ id, noise, overwrite }) => guard(() => ({ saved: `noise/${id}.yaml`, profile: ws.editor().saveNoiseProfile(id, noise, { overwrite }) })),
   );
@@ -186,6 +190,16 @@ export function createSimServer(opts: ServerOptions = {}): McpServer {
   );
 
   return server;
+}
+
+/** Workspace and runs that several MCP sessions (HTTP) share. */
+export interface Shared {
+  ws: Workspace;
+  runs: RunManager;
+}
+export function createShared(opts: ServerOptions = {}): Shared {
+  const ws = new Workspace(opts);
+  return { ws, runs: new RunManager({ runsDir: ws.runsDir, noiseLibraries: ws.noiseLibraries, turnTimeoutMs: opts.turnTimeoutMs }) };
 }
 
 /** Server with one pack active from the start (as before the workspace existed). */
@@ -307,7 +321,7 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
     },
     async (a) =>
       guard(async () => {
-        const run = await runs.start({
+        const run = await runs.start(server.server, {
           scenarioFile: resolveScenario(a.scenario),
           kind: "run",
           models: a.models,
@@ -400,7 +414,7 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
         let world = a.world;
         if (!world) {
           if (!a.scenario) throw new Error("give world or scenario");
-          world = (await runs.start({ scenarioFile: resolveScenario(a.scenario), kind: "chat", models: a.models })).info.world;
+          world = (await runs.start(server.server, { scenarioFile: resolveScenario(a.scenario), kind: "chat", models: a.models })).info.world;
         }
         const res = await runs.chat(world, a.person, a.text, a.wait_seconds * 1000);
         return { world, ...res, pending_turns: runs.turns.pending(world).length };
