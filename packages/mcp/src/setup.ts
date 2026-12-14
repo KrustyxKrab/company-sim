@@ -53,7 +53,8 @@ function scenariosFor(ws: Workspace, packDir: string): Array<{ id: string; file:
 /** The UI is part of the engine once the isometric UI lands: deriveScene(pack) -> SceneSpec. */
 const ui = engine as unknown as {
   deriveScene?: (pack: engine.CompanyPack) => unknown;
-  validateScene?: (spec: unknown) => unknown;
+  /** Validates `scene:` overrides: { ok: true, scene } or { ok: false, errors }. */
+  validateScene?: (input: unknown) => { ok: true; scene: unknown } | { ok: false; errors: string[] };
   listPropKinds?: () => unknown;
 };
 
@@ -292,7 +293,7 @@ export function registerSetupTools(server: McpServer, ws: Workspace, runs: RunMa
       title: "Build the UI",
       description:
         "Build the visual UI for the active company. The scene is generated from the company's own data (teams, people, topics) by the UI rules; " +
-        "`scene` overrides (area, props, theme) are validated and saved under `scene:` in company.yaml. Builds the web app once if needed and " +
+        "`scene` overrides (area, props [{kind, near, label, reacts_to}] = exactly those props, auto, max_props, theme {mode auto|light|dark, accent #rrggbb}) are validated and saved under `scene:` in company.yaml; the result's `why` explains each derived prop. Builds the web app once if needed and " +
         "returns the command that serves it.",
       inputSchema: {
         scene: z.record(z.unknown()).optional().describe("Overrides merged into company.yaml `scene:`; see list_prop_kinds"),
@@ -309,13 +310,15 @@ export function registerSetupTools(server: McpServer, ws: Workspace, runs: RunMa
         const before = readFileSync(companyFile, "utf8");
         if (a.scene) {
           const doc = YAML.parse(before) as Record<string, unknown>;
-          doc.scene = { ...((doc.scene as Record<string, unknown>) ?? {}), ...a.scene };
+          const merged = { ...((doc.scene as Record<string, unknown>) ?? {}), ...a.scene };
+          const v = ui.validateScene?.(merged);
+          if (v && !v.ok) throw new PackEditError(v.errors.map((e) => `scene: ${e}`));
+          doc.scene = merged;
           writeFileSync(companyFile, YAML.stringify(doc, { lineWidth: 0 }));
         }
         let scene: unknown;
         try {
           scene = ui.deriveScene(await loadPack(dir, { noiseLibraries: ws.noiseLibraries }));
-          ui.validateScene?.(scene);
         } catch (err) {
           writeFileSync(companyFile, before);
           throw new Error(`scene rejected, company.yaml unchanged: ${(err as Error).message}`);
