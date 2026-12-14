@@ -115,6 +115,41 @@ export const ChannelSchema = z.object({
 });
 export type ChannelConfig = z.infer<typeof ChannelSchema>;
 
+/**
+ * How the company is drawn. Purely visual: the simulation never reads it.
+ * Everything here is optional: `deriveScene` (scene/derive.ts) builds the
+ * whole scene from the pack by rule, and these keys only override it.
+ */
+export const ScenePropSchema = z.object({
+  /** A figure from the prop vocabulary, see `listPropKinds()`. */
+  kind: z.string(),
+  /** The team whose terrace it stands beside. */
+  near: z.string().optional(),
+  label: z.string().optional(),
+  /** Topic ids that make it play one cycle. */
+  reacts_to: z.array(z.string()).default([]),
+});
+export type SceneProp = z.infer<typeof ScenePropSchema>;
+
+export const SceneSchema = z.object({
+  /** The top-left corner label, e.g. "Logistics". Derived from the matched industry when left out. */
+  area: z.string().optional(),
+  /** Props to show. Left out: derived from the company's topics. */
+  props: z.array(ScenePropSchema).optional(),
+  /** false: show only the props listed, derive none. */
+  auto: z.boolean().default(true),
+  /** Most props the rules may add. */
+  max_props: z.number().int().min(0).max(6).default(3),
+  theme: z
+    .object({
+      mode: z.enum(["auto", "light", "dark"]).default("auto"),
+      /** The one accent colour: your input and everything it caused. */
+      accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ff6a1a"),
+    })
+    .default({}),
+});
+export type Scene = z.infer<typeof SceneSchema>;
+
 export const CompanySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -144,6 +179,7 @@ export const CompanySchema = z.object({
       ]),
     )
     .default([]),
+  scene: SceneSchema.default({}),
 });
 export type Company = z.infer<typeof CompanySchema>;
 export type Topic = Company["topics"][number];

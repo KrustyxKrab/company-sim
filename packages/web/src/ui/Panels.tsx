@@ -1,3 +1,4 @@
+import { Hub, Sieve } from "@lucasmarkes/hairline/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { agentOf, api, describe, EXTERNAL, personName, setState, useStore } from "../store";
 import type { RoutingStage, SimEvent } from "../types";
@@ -9,7 +10,7 @@ const fmtSim = (t: number) => {
   return `D${d} ${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][d % 7]} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 };
 
-export function TopBar() {
+export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () => void }) {
   const hello = useStore((s) => s.hello);
   const clock = useStore((s) => s.clock);
   const connected = useStore((s) => s.connected);
@@ -45,22 +46,10 @@ export function TopBar() {
         <span>${clock.cost_usd.toFixed(3)}</span>
         {clock.stopReason && <span className="warn">stopped: {clock.stopReason}</span>}
       </div>
+      <button className="chip theme" onClick={onTheme} title="Switch light and dark">
+        {mode === "dark" ? "light" : "dark"}
+      </button>
     </div>
-  );
-}
-
-export function Caption() {
-  const caption = useStore((s) => s.caption);
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((x) => x + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-  if (!caption || performance.now() - caption.at > 12000) return null;
-  return (
-    <button className="caption" onClick={() => setState({ focusEvent: caption.eventId, selected: null })}>
-      {caption.text}
-    </button>
   );
 }
 
@@ -73,7 +62,12 @@ export function Feed() {
   return (
     <div className="panel">
       <div className="panel-title">What happened</div>
-      {items.length === 0 && <div className="muted">Nothing yet. Send something with the command bar below.</div>}
+      {items.length === 0 && (
+        <div className="empty">
+          <Hub className="figure" intensity={0.6} play label="The company, waiting for something to happen" />
+          <div className="muted">Nothing yet. Send something with the command bar, or press play.</div>
+        </div>
+      )}
       {items.map((e) => (
         <button key={e.id} className={`feed-item ${orange.has(e.id) ? "orange" : ""}`} onClick={() => setState({ focusEvent: e.id, selected: null })}>
           <span className="t">{fmtSim(e.ts_sim)}</span>
@@ -112,6 +106,7 @@ export function Why({ eventId }: { eventId: string }) {
       {routing && (
         <>
           <div className="subhead">Who noticed it</div>
+          <Sieve className="figure small-figure" intensity={0.5} play label="The routing cascade: rule filter, score, glance, wake" />
           <div className="muted small">{routing.payload.summary}</div>
           {(() => {
             const filtered = [...byAgent.values()].filter((ss) => ss.length === 1 && ss[0]!.stage === "rule" && !ss[0]!.passed);

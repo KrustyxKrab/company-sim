@@ -1,0 +1,663 @@
+// The company as one hairline figure. Line art on a plate, painted back to
+// front, no lights or textures: state reads as shape and motion.
+//
+//   terrace height  = workload (wakes today against budget)
+//   hover a terrace = it opens into layers: people, load, mood, open threads
+//   person          = idle (grey), glancing (ripple), acting (lifts, bright, "…"), away (faint)
+//   parcels         = messages in flight; orange when your input started the chain
+//   paths           = message traffic between teams, darker with use
+//   props           = pack figures (a crane, a stack) that play when their topics come up
+//
+// Imperative on purpose: one svg, one frame loop that sleeps when nothing
+// moves. React only mounts it and draws the corner labels.
+
+import { Cam, fit, hull, proj, facing, type Camera, type Vec2, type Vec3 } from "../iso/iso";
+import { spring, stepS, tdone, tset, tval, tween, type Spring, type Tween } from "../iso/motion";
+import { disposer, mk, register } from "../iso/stage";
+import { inject } from "../iso/styles";
+import { EXTERNAL, type State } from "../store";
+import type { Hello, PersonInfo, SimEvent } from "../types";
+import { attr, ball, block, cls, flat, line, post, propKind, setText, solid, text, toWorld, type Box, type Frame, type Placement, type Prop, type Read, type Solid } from "./kit";
+import { buildLayout } from "./layout";
+import "./props";
+
+const U = 10; // world units per layout unit
+const PLATE = 3;
+
+export interface SceneCallbacks {
+  onHover(r: Read | null): void;
+  onSelect(person: string | null): void;
+}
+
+export interface SceneHandle {
+  update(s: State): void;
+  event(e: SimEvent): void;
+  destroy(): void;
+}
+
+interface PersonFig {
+  info: PersonInfo;
+  x: number;
+  y: number;
+  g: SVGGElement;
+  ring: SVGEllipseElement;
+  ripple: SVGEllipseElement;
+  body: Solid;
+  head: SVGEllipseElement;
+  dots: SVGEllipseElement[];
+  name: SVGTextElement;
+  lift: Spring;
+  at: Vec2;
+}
+
+interface TerraceFig {
+  id: string;
+  name: string;
+  box: Box;
+  g: SVGGElement;
+  body: Solid;
+  label: SVGTextElement;
+  people: PersonFig[];
+  plates: Array<{ g: SVGGElement; el: Solid; marks: SVGGElement; text: SVGTextElement; lead: SVGPathElement }>;
+  h: Spring;
+  open: Tween;
+  pinned: boolean;
+}
+
+interface PropFig {
+  prop: Prop;
+  g: SVGGElement;
+  reacts: Set<string>;
+  near?: string;
+}
+
+type Target = { kind: "terrace" | "person" | "prop" | "gate"; id: string } | null;
+
+const LAYERS = ["people", "load", "mood", "open"] as const;
+
+export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks): SceneHandle {
+  const bag = disposer();
+  inject(document);
+  stage.setAttribute("data-hairline", "company");
+  const svg = mk("svg", { "aria-hidden": "true" });
+  stage.appendChild(svg);
+  bag.add(() => svg.remove());
+
+  let state: State | null = null;
+  const layout = buildLayout(hello.teams, hello.people);
+
+  /* ---------- the plate and its layers ---------- */
+  const lPlate = mk("g", {}, svg);
+  const plate = solid(lPlate);
+  const lPaths = mk("g", {}, svg);
+  const lFront = mk("g", {}, svg);
+  const lThings = mk("g", {}, svg);
+  const lParcels = mk("g", {}, svg);
+
+  /* ---------- terraces and people ---------- */
+  const terraces: TerraceFig[] = [];
+  const persons = new Map<string, PersonFig>();
+  for (const t of hello.teams) {
+    const L = layout.terraces[t.id]!;
+    const box: Box = [(L.x - L.w / 2) * U, (L.z - L.d / 2) * U, (L.x + L.w / 2) * U, (L.z + L.d / 2) * U];
+    const g = mk("g", {}, lThings);
+    const body = solid(g);
+    const label = text(g, "lbl");
+    const people: PersonFig[] = [];
+    for (const id of L.members) {
+      const info = hello.people.find((p) => p.id === id)!;
+      const s = layout.seats[id]!;
+      const pg = mk("g", { class: "person" }, g);
+      const fig: PersonFig = {
+        info,
+        x: s.x * U,
+        y: s.z * U,
+        g: pg,
+        ring: mk("ellipse", { class: "nf lo" }, pg),
+        ripple: mk("ellipse", { class: "nf hi" }, pg),
+        body: solid(pg),
+        head: mk("ellipse", {}, pg),
+        dots: [0, 1, 2].map(() => mk("ellipse", { class: "dot" }, pg)),
+        name: text(pg, "lbl name"),
+        lift: spring(0, { k: 140, c: 16 }),
+        at: [0, 0],
+      };
+      people.push(fig);
+      persons.set(id, fig);
+    }
+    const plates = LAYERS.map((k) => {
+      const pg = mk("g", { class: "layer", "data-layer": k }, g);
+      return { g: pg, el: solid(pg), marks: mk("g", {}, pg), lead: mk("path", { class: "nf lo" }, pg), text: text(pg, "lbl layer") };
+    });
+    terraces.push({ id: t.id, name: t.name, box, g, body, label, people, plates, h: spring(3, { k: 60, c: 14 }), open: tween(0, 700), pinned: false });
+  }
+
+  /* ---------- props from the pack, beside their team ---------- */
+  const props: PropFig[] = [];
+  for (const spec of hello.scene?.props ?? []) {
+    const kind = propKind(spec.kind);
+    if (!kind) continue;
+    const t = (spec.near && terraces.find((x) => x.id === spec.near)) || terraces[0]!;
+    const cx = (t.box[0] + t.box[2]) / 2, cy = (t.box[1] + t.box[3]) / 2;
+    // face away from the middle, snapped to a quarter turn
+    const ang = Math.atan2(cy, cx || 0.001);
+    const dir = (((Math.round(ang / (Math.PI / 2)) % 4) + 4) % 4) as Placement["dir"];
+    const out: Vec2 = [[1, 0], [0, 1], [-1, 0], [0, -1]][dir] as Vec2;
+    const side: Vec2 = [-out[1], out[0]];
+    const half = Math.abs(out[0]) ? (t.box[2] - t.box[0]) / 2 : (t.box[3] - t.box[1]) / 2;
+    // slide along the terrace's outer side until the footprint is clear of everything placed so far
+    const clear = (bx: Box) =>
+      [...terraces.map((x) => x.box), ...props.map((p) => p.prop.box)].every(
+        (o) => bx[2] + 6 < o[0] || bx[0] - 6 > o[2] || bx[3] + 6 < o[1] || bx[1] - 6 > o[3],
+      );
+    const footprint = (at: Placement): Box => {
+      const ends = [toWorld(at, 0, -kind.size[1] / 2), toWorld(at, kind.size[0], kind.size[1] / 2)];
+      return [Math.min(ends[0]![0], ends[1]![0]), Math.min(ends[0]![1], ends[1]![1]), Math.max(ends[0]![0], ends[1]![0]), Math.max(ends[0]![1], ends[1]![1])];
+    };
+    let at: Placement = { x: cx + out[0] * (half + 8), y: cy + out[1] * (half + 8), dir };
+    for (let i = 0; i < 40; i++) {
+      const shift = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6;
+      const push = Math.floor(i / 12) * 14;
+      const cand: Placement = { x: cx + out[0] * (half + 8 + push) + side[0] * shift, y: cy + out[1] * (half + 8 + push) + side[1] * shift, dir };
+      if (clear(footprint(cand))) { at = cand; break; }
+    }
+    const g = mk("g", { class: "prop" }, lThings);
+    props.push({ prop: kind.make(g, at, spec), g, reacts: new Set(spec.reacts_to), near: spec.near });
+  }
+
+  /* ---------- the gate to the outside world ---------- */
+  const gateAt: Vec2 = [layout.gate.x * U, layout.gate.z * U];
+  const gateG = mk("g", {}, lThings);
+  const gate = { posts: [solid(gateG), solid(gateG)], lintel: solid(gateG), label: text(gateG, "lbl") };
+
+  /* ---------- the plate's extent ---------- */
+  const boxes = [...terraces.map((t) => t.box), ...props.map((p) => p.prop.box), [gateAt[0] - 6, gateAt[1] - 6, gateAt[0] + 6, gateAt[1] + 6] as Box];
+  const M = 14;
+  const ext: Box = [
+    Math.min(...boxes.map((b) => b[0])) - M,
+    Math.min(...boxes.map((b) => b[1])) - M,
+    Math.max(...boxes.map((b) => b[2])) + M,
+    Math.max(...boxes.map((b) => b[3])) + M,
+  ];
+  const tall = Math.max(30, ...props.map((p) => p.prop.height));
+
+  /* ---------- camera: fixed 2:1 view, wheel zooms, drag pans ---------- */
+  const C: Camera = Cam(45, 0.5, 1);
+  let W = 800, H = 600, zoom = 1, pan: Vec2 = [0, 0];
+  let P = proj(C), front = facing(C);
+  const frame = () => {
+    C.S = 1;
+    const pts: Vec3[] = [];
+    for (const x of [ext[0], ext[2]]) for (const y of [ext[1], ext[3]]) pts.push([x, y, -PLATE], [x, y, tall]);
+    fit(C, pts, 0, 0);
+    const Pp = proj(C), xs = pts.map((p) => Pp(...p));
+    const bw = Math.max(...xs.map((q) => q[0])) - Math.min(...xs.map((q) => q[0]));
+    const bh = Math.max(...xs.map((q) => q[1])) - Math.min(...xs.map((q) => q[1]));
+    C.S = Math.min((W - 60) / bw, (H - 120) / bh) * zoom;
+    fit(C, pts, W / 2 + pan[0], H / 2 + pan[1] + 6);
+    P = proj(C);
+    front = facing(C);
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  };
+  const ro = new ResizeObserver(() => {
+    const r = stage.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return;
+    W = r.width;
+    H = r.height;
+    frame();
+    loop.wake();
+  });
+  ro.observe(stage);
+  bag.add(() => ro.disconnect());
+
+  /* ---------- live paths and parcels ---------- */
+  const paths = new Map<string, SVGPathElement>();
+  const parcels = new Map<string, Solid>();
+  const fronts = new Map<string, SVGPathElement>();
+  const nearness = (x: number, y: number) => x * Math.sin(C.az) + y * Math.cos(C.az);
+
+  function stats(t: TerraceFig) {
+    const live = t.people.map((p) => state?.people[p.info.id]).filter(Boolean);
+    const n = Math.max(1, live.length);
+    return {
+      present: live.filter((p) => !p!.absent).length,
+      size: t.people.length,
+      load: Math.min(1, live.reduce((a, p) => a + p!.wakesToday / Math.max(1, p!.budget), 0) / n),
+      mood: live.reduce((a, p) => a + p!.mood, 0) / n,
+      open: live.reduce((a, p) => a + p!.unread + p!.digest, 0),
+    };
+  }
+
+  const seatTop = (id: string): Vec3 => {
+    if (id === EXTERNAL) return [gateAt[0], gateAt[1], 14];
+    const p = persons.get(id);
+    if (!p) return [0, 0, 10];
+    const t = terraces.find((x) => x.people.includes(p))!;
+    return [p.x, p.y, t.h.x + 10];
+  };
+  const centre = (id: string): Vec2 => {
+    if (id === "outside") return gateAt;
+    const t = terraces.find((x) => x.id === id);
+    return t ? [(t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2] : [0, 0];
+  };
+
+  /* ---------- hover and selection ---------- */
+  let hover: Target = null;
+  let pointerAt: Vec2 | null = null;
+  const shapes = new Map<string, Vec2[]>(); // screen hulls for the hit test, nearest first
+  const order: string[] = [];
+
+  function readOf(t: Target): Read | null {
+    if (!t) return null;
+    if (t.kind === "person") {
+      const p = persons.get(t.id)!;
+      const a = state?.activity[t.id];
+      const live = state?.people[t.id];
+      const now = performance.now();
+      const doing = live?.absent ? `away: ${live.absent}` : a && a.until > now ? (a.kind === "act" ? "working on it" : "glancing") : "at desk";
+      return { name: p.info.name.toUpperCase(), hint: "click to talk", read: `${p.info.title} · ${doing}` };
+    }
+    if (t.kind === "terrace") {
+      const tr = terraces.find((x) => x.id === t.id)!;
+      const s = stats(tr);
+      return {
+        name: `${tr.name.toUpperCase()} · TEAM`,
+        hint: tr.pinned ? "click to close" : "click to keep open",
+        read: `${s.present}/${s.size} in · load ${Math.round(s.load * 100)}% · mood ${s.mood.toFixed(2)} · ${s.open} open`,
+      };
+    }
+    if (t.kind === "prop") return props[Number(t.id)]!.prop.read();
+    const n = Object.entries(state?.traffic ?? {}).filter(([k]) => k.includes("outside")).reduce((a, [, v]) => a + v, 0);
+    return { name: "OUTSIDE WORLD", hint: "send something with the command bar", read: `${n} message${n === 1 ? "" : "s"} across the gate` };
+  }
+
+  let lastRead = "";
+  function say() {
+    const r = readOf(hover);
+    const key = JSON.stringify(r);
+    if (key !== lastRead) {
+      lastRead = key;
+      cb.onHover(r);
+    }
+  }
+
+  const inside = (q: Vec2, poly: Vec2[]) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i]!, [xj, yj] = poly[j]!;
+      if (yi > q[1] !== yj > q[1] && q[0] < ((xj - xi) * (q[1] - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+
+  function hit(q: Vec2): Target {
+    // people first: they are small and sit on top
+    let best: Target = null, bd = 10;
+    for (const p of persons.values()) {
+      if (p.g.style.opacity === "0") continue;
+      const d = Math.hypot(q[0] - p.at[0], q[1] - p.at[1]);
+      if (d < bd) { bd = d; best = { kind: "person", id: p.info.id }; }
+    }
+    if (best) return best;
+    for (const key of order) {
+      const poly = shapes.get(key);
+      if (poly && inside(q, poly)) {
+        const [kind, id] = key.split(":") as [Target extends null ? never : NonNullable<Target>["kind"], string];
+        return { kind, id };
+      }
+    }
+    return null;
+  }
+
+  const hullOf = (b: Box, z0: number, z1: number, grow = 0): Vec2[] => {
+    const pts: Vec2[] = [];
+    for (const x of [b[0] - grow, b[2] + grow]) for (const y of [b[1] - grow, b[3] + grow]) pts.push(P(x, y, z0), P(x, y, z1));
+    return hull(pts);
+  };
+
+  /* ---------- pointer: hover, click, wheel zoom, drag pan ---------- */
+  const pt = (e: PointerEvent | WheelEvent): Vec2 => {
+    const r = stage.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  let drag: { start: Vec2; pan: Vec2; moved: boolean } | null = null;
+  bag.on(stage, "pointerdown", (e) => {
+    drag = { start: pt(e), pan: [...pan] as Vec2, moved: false };
+  });
+  bag.on(stage, "pointermove", (e) => {
+    const q = pt(e);
+    pointerAt = q;
+    if (drag && e.buttons) {
+      const dx = q[0] - drag.start[0], dy = q[1] - drag.start[1];
+      if (drag.moved || Math.hypot(dx, dy) > 4) {
+        drag.moved = true;
+        stage.style.cursor = "grabbing";
+        pan = [drag.pan[0] + dx, drag.pan[1] + dy];
+        frame();
+        loop.wake();
+        return;
+      }
+    }
+    setHover(hit(q));
+  });
+  bag.on(stage, "pointerup", (e) => {
+    const was = drag;
+    drag = null;
+    stage.style.cursor = "";
+    if (was?.moved) return;
+    const t = hit(pt(e));
+    if (!t) {
+      cb.onSelect(null);
+      for (const tr of terraces) if (tr.pinned) { tr.pinned = false; tset(tr.open, 0, performance.now(), 0); }
+    } else if (t.kind === "person") cb.onSelect(t.id);
+    else if (t.kind === "prop") props[Number(t.id)]!.prop.trigger(performance.now());
+    else if (t.kind === "terrace") {
+      const tr = terraces.find((x) => x.id === t.id)!;
+      tr.pinned = !tr.pinned;
+      tset(tr.open, tr.pinned ? 1 : hover?.id === tr.id ? 1 : 0, performance.now(), 0);
+    }
+    lastRead = "";
+    say();
+    loop.wake();
+  });
+  bag.on(stage, "pointerleave", () => {
+    pointerAt = null;
+    drag = null;
+    setHover(null);
+  });
+  bag.on(
+    stage,
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const q = pt(e);
+      const before = zoom;
+      zoom = Math.min(3.5, Math.max(0.6, zoom * Math.exp(-e.deltaY * 0.0015)));
+      // keep the point under the cursor still
+      const k = zoom / before;
+      pan = [(pan[0] + W / 2 - q[0]) * k + q[0] - W / 2, (pan[1] + H / 2 - q[1]) * k + q[1] - H / 2];
+      frame();
+      loop.wake();
+    },
+    { passive: false },
+  );
+  bag.on(stage, "dblclick", () => {
+    zoom = 1;
+    pan = [0, 0];
+    frame();
+    loop.wake();
+  });
+
+  function setHover(t: Target) {
+    const now = performance.now();
+    const prev = hover;
+    hover = t;
+    for (const tr of terraces) {
+      const want = tr.pinned || (t?.kind === "terrace" && t.id === tr.id) ? 1 : 0;
+      if (tr.open.to !== want) tset(tr.open, want, now, want ? 0 : 120);
+    }
+    if (prev?.kind !== t?.kind || prev?.id !== t?.id) loop.wake();
+    say();
+  }
+
+  /* ---------- drawing ---------- */
+  function drawTerrace(tr: TerraceFig, f: Frame, sel: string | null): boolean {
+    const s = stats(tr);
+    let moving = false;
+    if (tr.h.x === 3 && !state) tr.h.x = 3;
+    const target = 3 + s.load * 16;
+    if (Math.abs(target - (tr.h as Spring & { goal?: number }).x) > 0.01 || tr.h.v !== 0) {
+      // spring towards the target: stepS settles at 0, so step the offset
+      const off = { ...tr.h, x: tr.h.x - target };
+      moving = stepS(off, f.dt) || moving;
+      tr.h.x = off.x + target;
+      tr.h.v = off.v;
+    }
+    const h = tr.h.x;
+    const [x0, y0, x1, y1] = tr.box;
+    block(f.P, f.front, tr.body, tr.box, 0, h, 2.2, 1.1);
+    const lbl = f.P(x1, y1, 0);
+    setText(tr.label, tr.name.toUpperCase(), [lbl[0], lbl[1] + 14], "middle");
+
+    // layers
+    const open = tval(tr.open, f.now);
+    if (!tdone(tr.open, f.now)) moving = true;
+    tr.plates.forEach((pl, i) => {
+      const on = open > 0.015;
+      pl.g.style.display = on ? "" : "none";
+      if (!on) return;
+      pl.g.style.opacity = String(Math.min(1, open * 1.6));
+      const z = h + open * (10 + i * 12);
+      block(f.P, f.front, pl.el, [x0 + 1, y0 + 1, x1 - 1, y1 - 1], z, z + 1.4, 2, 0.9);
+      const lid = z + 1.4;
+      layerMarks(tr, pl.marks, LAYERS[i]!, f, lid, s);
+      const a = f.P(x1 - 1, y0 + 1, z + 0.7);
+      const b: Vec2 = [a[0] + 18, a[1]];
+      line(pl.lead, a, b);
+      const v =
+        i === 0 ? `${s.present}/${s.size}` : i === 1 ? `${Math.round(s.load * 100)}%` : i === 2 ? s.mood.toFixed(2) : String(s.open);
+      setText(pl.text, `${LAYERS[i]!.toUpperCase()}  ${v}`, [b[0] + 4, b[1] + 3]);
+    });
+
+    // people, faded out while the layers are open (their dots are on the people layer)
+    const now = f.now;
+    const sorted = [...tr.people].sort((a, b) => nearness(a.x, a.y) - nearness(b.x, b.y));
+    for (const p of sorted) {
+      if (p.g.nextSibling !== tr.plates[0]!.g) tr.g.insertBefore(p.g, tr.plates[0]!.g);
+      const live = state?.people[p.info.id];
+      const act = state?.activity[p.info.id];
+      const acting = !!act && act.until > now && act.kind === "act";
+      const glancing = !!act && act.until > now && act.kind === "glance";
+      const away = !!live?.absent;
+      const selected = sel === p.info.id;
+      const hovered = hover?.kind === "person" && hover.id === p.info.id;
+      const goal = acting ? 2.6 + Math.sin(now / 170) * 0.5 : 0;
+      const off = { ...p.lift, x: p.lift.x - goal };
+      if (stepS(off, f.dt) || acting || glancing) moving = true;
+      p.lift.x = off.x + goal;
+      p.lift.v = off.v;
+      const z = h + Math.max(0, p.lift.x);
+      p.g.style.opacity = String((1 - open) * (away ? 0.45 : 1));
+      const bright = acting ? (act!.orange ? "sil acc" : "sil hi") : selected || hovered ? "sil hi" : away ? "sil lo dash" : "sil";
+      post(f.P, f.front, p.body, p.x, p.y, 2.3, z, z + 6.2);
+      cls(p.body.sil, bright);
+      const hq = f.P(p.x, p.y, z + 9);
+      ball(p.head, f.C, hq, 2.2);
+      cls(p.head, bright.replace("sil", "").trim() || "sil");
+      p.at = f.P(p.x, p.y, z + 5);
+      flat(p.ring, f.C, f.P(p.x, p.y, h), selected ? 4.6 : 0);
+      cls(p.ring, selected ? "nf hi" : "nf lo");
+      if (glancing) {
+        const k = 1 - (act!.until - now) / 1400;
+        flat(p.ripple, f.C, f.P(p.x, p.y, h), 3 + k * 7);
+        p.ripple.style.opacity = String(Math.max(0, 1 - k));
+      } else p.ripple.style.opacity = "0";
+      p.dots.forEach((d, j) => {
+        const show = acting;
+        d.style.display = show ? "" : "none";
+        if (!show) return;
+        ball(d, f.C, [hq[0] - 3.2 + j * 3.2, hq[1] - 7], 0.42);
+        d.style.opacity = String(0.35 + 0.65 * Math.max(0, Math.sin(now / 220 - j * 0.9)));
+        cls(d, act!.orange ? "dot acc" : "dot");
+      });
+      p.name.style.display = selected ? "" : "none";
+      if (selected) setText(p.name, p.info.name, [p.at[0], f.P(p.x, p.y, h)[1] + 12], "middle");
+    }
+    return moving;
+  }
+
+  function layerMarks(tr: TerraceFig, g: SVGGElement, kind: (typeof LAYERS)[number], f: Frame, z: number, s: ReturnType<typeof stats>) {
+    const [x0, y0, x1, y1] = tr.box;
+    if (kind === "people") {
+      while (g.children.length < tr.people.length) mk("ellipse", {}, g);
+      tr.people.forEach((p, i) => {
+        const el = g.children[i] as SVGEllipseElement;
+        flat(el, f.C, f.P(p.x, p.y, z), 2.2);
+        const live = state?.people[p.info.id];
+        const act = state?.activity[p.info.id];
+        const acting = !!act && act.until > f.now && act.kind === "act";
+        cls(el, live?.absent ? "dot off" : acting ? (act!.orange ? "dot acc" : "dot") : "dot m");
+      });
+      return;
+    }
+    if (kind === "load" || kind === "mood") {
+      while (g.children.length < 2) mk("path", {}, g);
+      const v = kind === "load" ? s.load : Math.max(0, Math.min(1, s.mood));
+      const ya = y1 - 7, yb = y1 - 4, xa = x0 + 4, xb = x1 - 4;
+      const quad = (xe: number) => `M${[f.P(xa, ya, z), f.P(xe, ya, z), f.P(xe, yb, z), f.P(xa, yb, z)].map((q) => q.join(" ")).join("L")}Z`;
+      attr(g.children[0]!, "d", quad(xb));
+      cls(g.children[0]!, "nf lo dash");
+      attr(g.children[1]!, "d", quad(xa + (xb - xa) * Math.max(0.02, v)));
+      cls(g.children[1]!, "nf hi");
+      return;
+    }
+    // open threads: little boxes in a row
+    const n = Math.min(10, s.open);
+    while (g.children.length < 10) solid(g);
+    for (let i = 0; i < 10; i++) {
+      const el = g.children[i] as SVGGElement;
+      el.style.display = i < n ? "" : "none";
+      if (i >= n) continue;
+      const bx = x0 + 4 + i * 4.2;
+      if (bx + 3 > x1 - 3) { el.style.display = "none"; continue; }
+      const sil = el.children[0] as SVGPathElement, cr = el.children[1] as SVGPathElement;
+      block(f.P, f.front, { g: el, sil, cr }, [bx, y1 - 8, bx + 3, y1 - 5], z, z + 1.8, 0.3);
+      cls(sil, "sil hi");
+    }
+  }
+
+  function draw(dt: number, now: number): boolean {
+    if (!state) return false;
+    const f: Frame = { C, P, front, now, dt };
+    let moving = false;
+    const sel = state.selected;
+
+    // plate
+    block(P, front, plate, ext, -PLATE, 0, 6, 2.2);
+
+    // traffic paths
+    for (const [k, n] of Object.entries(state.traffic)) {
+      let el = paths.get(k);
+      if (!el) paths.set(k, (el = mk("path", { class: "nf" }, lPaths)));
+      const [a, b] = k.split("|") as [string, string];
+      line(el, P(...centre(a), 0), P(...centre(b), 0));
+      cls(el, n >= 6 ? "nf sil" : n >= 3 ? "nf" : "nf lo");
+      el.style.strokeWidth = String(Math.min(3, 0.9 + Math.log2(1 + n) * 0.45));
+    }
+
+    // depth order: things nearer the eye are painted later; an open terrace goes last
+    const things: Array<{ g: Element; key: number; id: string }> = [
+      ...terraces.map((t) => ({
+        g: t.g as Element,
+        key: tval(t.open, now) > 0.015 ? 1e9 : nearness((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2),
+        id: `terrace:${t.id}`,
+      })),
+      ...props.map((p, i) => ({ g: p.g as Element, key: nearness((p.prop.box[0] + p.prop.box[2]) / 2, (p.prop.box[1] + p.prop.box[3]) / 2), id: `prop:${i}` })),
+      { g: gateG as Element, key: nearness(...gateAt), id: "gate:outside" },
+    ];
+    things.sort((a, b) => a.key - b.key);
+    things.forEach((t, i) => {
+      if (lThings.children[i] !== t.g) lThings.insertBefore(t.g, lThings.children[i] ?? null);
+    });
+
+    for (const t of terraces) moving = drawTerrace(t, f, sel) || moving;
+    for (const p of props) moving = p.prop.draw(f) || moving;
+
+    // gate: two posts and a lintel, at the edge of the plate
+    const [gx, gy] = gateAt;
+    post(P, front, gate.posts[0]!, gx, gy - 5, 1, 0, 12);
+    post(P, front, gate.posts[1]!, gx, gy + 5, 1, 0, 12);
+    block(P, front, gate.lintel, [gx - 1.2, gy - 6.2, gx + 1.2, gy + 6.2], 12, 14, 0.4);
+    const gq = P(gx, gy + 6, 0);
+    setText(gate.label, "OUTSIDE", [gq[0], gq[1] + 14], "middle");
+    const gateHot = hover?.kind === "gate";
+    for (const s of [...gate.posts, gate.lintel]) cls(s.sil, gateHot ? "sil hi" : "sil");
+
+    // hit shapes, nearest first
+    order.length = 0;
+    shapes.clear();
+    for (const t of [...things].reverse()) {
+      const [kind, id] = t.id.split(":") as [string, string];
+      if (kind === "terrace") {
+        const tr = terraces.find((x) => x.id === id)!;
+        const open = tval(tr.open, now);
+        const top = tr.h.x + open * (10 + 3 * 12) + 1.4;
+        const poly = hullOf(tr.box, 0, top);
+        if (open > 0.5) {
+          // the labels on the right belong to the open terrace too
+          const r = Math.max(...poly.map((q) => q[0]));
+          poly.push([r + 110, Math.min(...poly.map((q) => q[1]))], [r + 110, Math.max(...poly.map((q) => q[1]))]);
+        }
+        shapes.set(t.id, hull(poly));
+      } else if (kind === "prop") {
+        const p = props[Number(id)]!;
+        shapes.set(t.id, hullOf(p.prop.box, 0, p.prop.height));
+      } else shapes.set(t.id, hullOf([gx - 2, gy - 7, gx + 2, gy + 7], 0, 14));
+      order.push(t.id);
+    }
+
+    // parcels in flight
+    const alive = new Set<string>();
+    for (const p of state.parcels) {
+      const k = (now - p.start) / p.duration;
+      if (k < 0 || k >= 1) continue;
+      alive.add(p.id);
+      let el = parcels.get(p.id);
+      if (!el) parcels.set(p.id, (el = solid(lParcels)));
+      const a = seatTop(p.from), b = seatTop(p.to);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const x = a[0] + (b[0] - a[0]) * e, y = a[1] + (b[1] - a[1]) * e;
+      const z = a[2] + (b[2] - a[2]) * e + Math.sin(Math.PI * e) * (14 + Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.12);
+      block(P, front, el, [x - 1.6, y - 1.6, x + 1.6, y + 1.6], z, z + 2.2, 0.3);
+      cls(el.sil, p.orange ? "sil acc" : "sil hi");
+      moving = true;
+    }
+    for (const [id, el] of parcels) if (!alive.has(id)) { el.g.remove(); parcels.delete(id); }
+
+    // fronts: a dashed curtain sweeping the plate when news reaches everyone
+    const liveFronts = new Set<string>();
+    for (const fr of state.fronts) {
+      const k = (now - fr.start) / 3500;
+      if (k < 0 || k >= 1) continue;
+      liveFronts.add(fr.id);
+      let el = fronts.get(fr.id);
+      if (!el) fronts.set(fr.id, (el = mk("path", { class: "nf acc" }, lFront)));
+      const x = ext[0] + (ext[2] - ext[0]) * k;
+      const a0 = P(x, ext[1], 0), a1 = P(x, ext[3], 0), b0 = P(x, ext[1], 22), b1 = P(x, ext[3], 22);
+      attr(el, "d", `M${a0.join(" ")}L${a1.join(" ")}L${b1.join(" ")}L${b0.join(" ")}Z`);
+      el.style.opacity = String(Math.sin(Math.PI * k) * 0.9);
+      moving = true;
+    }
+    for (const [id, el] of fronts) if (!liveFronts.has(id)) { el.remove(); fronts.delete(id); }
+
+    // the read-out follows whatever is under the pointer while it changes
+    if (hover) say();
+    return moving;
+  }
+
+  const loop = register(stage, draw);
+  bag.add(loop.unregister);
+  frame();
+
+  return {
+    update(s) {
+      state = s;
+      loop.wake();
+    },
+    event(e) {
+      // props play when their topics come up, or when their team acts
+      const actor = e.source.startsWith("agent:") ? e.source.slice(6) : null;
+      const team = actor ? persons.get(actor)?.info.team : undefined;
+      const acts = e.type === "agent.woke" || e.type === "message.sent" || e.type === "state.patched";
+      for (const p of props) {
+        const topical = e.topics.some((t) => p.reacts.has(t)) && (e.type === "input.injected" || acts);
+        if (topical || (acts && team && team === p.near)) p.prop.trigger(performance.now());
+      }
+      loop.wake();
+    },
+    destroy: () => {
+      bag.dispose();
+      stage.removeAttribute("data-hairline");
+    },
+  };
+}

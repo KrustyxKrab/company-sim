@@ -86,11 +86,17 @@ scenario input / news / chat / agent message
 paced speed (simulated minutes per real second), streaming events over WebSocket. The browser
 holds no simulation state.
 
-- **The diorama**: one terrace per team, laid out from the org chart (any pack gets its own tile).
-  Terrace height is workload, terrace light is team mood (cool to warm), a tremble means stress.
-  Pawns are dim when asleep, pulse when glancing, light up with a thought bubble when acting, and
-  turn grey when away. Messages fly as parcels; paths between teams thicken with traffic; news
-  rolls in as a front. **Orange** marks anything caused by your input.
+- **The plate**: line art in the [hairline](https://github.com/lucasmarkes/hairline) style, one
+  svg, painted back to front, light or dark. One terrace per team, laid out from the org chart.
+  Terrace height is workload. **Hover a terrace** and it opens into layers: people, load, mood,
+  open threads (click to keep it open). People lift and show "…" when acting, ripple when
+  glancing, and fade when away. Messages fly as parcels; paths between teams darken with traffic;
+  news sweeps across as a front. **Orange** is the only colour: your input and what it caused.
+- **Corners**: top left the area, top right what is under the pointer, bottom left what you can
+  do there, bottom right the live read-out, or the latest event (click it for its Why).
+- **Props**: figures for the company's trade (a container crane, stacks, server racks, a
+  production line, ...), placed beside the team they belong to. They play when their topics come
+  up; click one to play it by hand. Drag pans, the wheel zooms, a double click resets.
 - **Watch**: play, pause, 2x to 60x, "skip quiet" fast-forwards stretches where nobody has
   anything to react to; a caption says what is happening; the side panel lists what happened.
 - **Why**: click any feed item, caption or parcel to see who noticed the event, who glanced, who
@@ -99,6 +105,28 @@ holds no simulation state.
   think" to see their private thoughts next to what they say.
 - **Command bar**: `@cfo question` chats with a person, `email procurement, it: from Lena Vogt:
   subject | text` delivers an email, `news: headline | text` publishes news to everyone.
+
+### Generative scenes
+
+The UI is one static app. Nothing is drawn per company: `deriveScene(pack)` in
+`engine/src/scene/derive.ts` turns any Company Pack into a scene spec by rule (teams to terraces,
+people to figures, topic keywords to props from a fixed vocabulary, `listPropKinds()`), and the
+server sends that spec to the browser. To change it, write a `scene:` block in `company.yaml`,
+by hand or over MCP, and check it with `validateScene()`:
+
+```yaml
+scene:
+  area: Logistics            # top-left label; derived from the matched trade when left out
+  props:                     # left out: derived from topics; listed: exactly these
+    - { kind: sts-crane, near: operations, reacts_to: [crane] }
+  auto: true                 # false: no derived props
+  max_props: 3
+  theme: { mode: auto, accent: "#ff6a1a" }
+```
+
+A new prop kind is a keyword entry in `PROP_KINDS` (engine) plus a figure registered with
+`registerProp` in `packages/web/src/scene/props.ts`. The drawing engine is hairline's, vendored
+under `packages/web/src/iso` (MIT).
 
 For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-sim/web dev`
 (Vite on :5173, proxied to the sim server on :4173).
@@ -127,8 +155,9 @@ packages/engine/src
   models/    gateway (tiers, fallback, breakers, retry, cache, metering), HTTP adapters, embedders
   pack/      Company Pack schema, loader + cross-checks, org graph, ct-sim importer
   scenario/  manifest, report + Change Receipt
+  scene/     scene grammar: deriveScene, validateScene, prop vocabulary
 packages/server  live world: paced kernel, WebSocket event stream, chat/inject/control API
-packages/web     Vite + React Three Fiber isometric UI (Watch, Why, Talk, command bar)
+packages/web     Vite + React, hairline line-art scene (iso/ vendored engine, scene/ figures and props)
 packages/cli     sim validate | run | chat | serve | worlds
 packs/container-terminal   11 people from ct-sim role data (fictional company)
 scenarios/                 outreach pilot, warning-strike news
@@ -136,7 +165,7 @@ scenarios/                 outreach pilot, warning-strike news
 
 ## Status and next steps
 
-- Done: headless core, container-terminal pack, two scenarios, offline mode, Watch & Talk UI, 27 tests.
+- Done: headless core, container-terminal pack, two scenarios, offline mode, Watch & Talk UI in the hairline style with generative scenes, 32 tests.
 - Not yet verified: live model calls (needs an OpenCode Zen key), the Postgres store against a
   real database.
 - Next: Test mode (drag an input onto a person or team, run N forks, side-by-side outcomes);
