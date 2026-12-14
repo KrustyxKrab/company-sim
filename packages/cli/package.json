@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@company-sim/engine": "workspace:*",
-    "@company-sim/server": "workspace:*"
+    "@company-sim/server": "workspace:*",
+    "yaml": "^2.6.1"
   }
 }

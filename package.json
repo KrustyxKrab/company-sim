@@ -10,6 +10,8 @@
   },
   "scripts": {
     "sim": "tsx packages/cli/src/index.ts",
+    "mcp": "tsx packages/mcp/src/index.ts",
+    "onboard": "pnpm install && tsx packages/cli/src/index.ts init",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @company-sim/web typecheck",
     "build:web": "pnpm --filter @company-sim/web build",

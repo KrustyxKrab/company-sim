@@ -55,7 +55,7 @@ export function evaluateChecks(checks: SuccessCheck[], events: SimEvent[], s: Wo
 
 const pct = (a: number, b: number) => (b === 0 ? "n/a" : `${((100 * a) / b).toFixed(1)}%`);
 
-export function buildReport(scn: Scenario, events: SimEvent[], s: WorldState, org: OrgGraph, stats: RunStats, meter: Meter, offline: boolean): { markdown: string; checks: CheckResult[] } {
+export function buildReport(scn: Scenario, events: SimEvent[], s: WorldState, org: OrgGraph, stats: RunStats, meter: Meter, offline: boolean, backend?: string): { markdown: string; checks: CheckResult[] } {
   const checks = evaluateChecks(scn.success, events, s);
   const name = (actor: string) => {
     const id = agentIdOf(actor as SimEvent["source"]);
@@ -76,7 +76,7 @@ export function buildReport(scn: Scenario, events: SimEvent[], s: WorldState, or
   const md = [
     `# Run report: ${scn.title}`,
     ``,
-    `Scenario \`${scn.id}\`, seed ${scn.seed}, humanness ${scn.dials.humanness}, runtime ${scn.runtime}${offline ? ", **offline mode (heuristics, no LLM calls)**" : ""}.`,
+    `Scenario \`${scn.id}\`, seed ${scn.seed}, humanness ${scn.dials.humanness}, runtime ${scn.runtime}${offline ? ", **offline mode (heuristics, no LLM calls)**" : backend ? `, models: ${backend}` : ""}.`,
     scn.task ? `Task: ${scn.task.trim()}` : null,
     ``,
     `## Outcome`,

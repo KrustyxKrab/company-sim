@@ -139,7 +139,12 @@ export class WorldKernel {
             scenario: this.o.scenario.id,
             seed: this.o.scenario.seed,
             dials: this.dials,
-            models: this.o.gateway.offline ? "offline" : this.o.gateway.tiers,
+            models:
+              this.o.gateway.backend === "offline"
+                ? "offline"
+                : this.o.gateway.backend === "byok"
+                  ? this.o.gateway.tiers
+                  : { backend: this.o.gateway.external!.id, heuristic_tiers: [...this.o.gateway.heuristicTiers] },
             runtime: this.o.host.kind,
           },
         },
@@ -220,10 +225,21 @@ export class WorldKernel {
     return this.queue.some((j) => j.kind === "route" || j.kind === "wake" || j.kind === "input");
   }
 
+  private stopRequested: string | null = null;
+
+  /** Ask a running loop to stop after the current batch (e.g. the user stopped it over MCP). */
+  stop(reason = "stopped by user"): void {
+    this.stopRequested = reason;
+  }
+
   /** Main loop. Fast-forwards over quiet time; stops on the stop rule or budget. */
   async run(opts: { untilQuiet?: boolean; maxJobs?: number } = {}): Promise<RunStats> {
     let processed = 0;
     while (this.queue.length) {
+      if (this.stopRequested) {
+        this.stats.stopReason = this.stopRequested;
+        break;
+      }
       const over = this.budgetExceeded();
       if (over) {
         this.stats.stopReason = over;
@@ -284,6 +300,7 @@ export class WorldKernel {
    */
   async runUntil(t: number): Promise<string | null> {
     while (this.queue.length && this.queue[0]!.at <= t) {
+      if (this.stopRequested) return (this.stats.stopReason = this.stopRequested);
       const over = this.budgetExceeded();
       if (over) return (this.stats.stopReason = over);
       await this.processBatch();

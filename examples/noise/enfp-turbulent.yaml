@@ -1,0 +1,13 @@
+# Example: a 16Personalities result entered as percentages toward each named
+# pole (introversion, intuition, feeling, perceiving) on a 0..100 scale.
+mbti:
+  source: 16personalities.com, 2026-10
+  range: [0, 100]
+  introversion: 22
+  intuition: 81
+  feeling: 64
+  perceiving: 70
+traits:
+  neuroticism: 0.6     # "-T" (turbulent) identity
+voice:
+  - What if we just tried it for a week?

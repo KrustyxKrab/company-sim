@@ -1,0 +1,28 @@
+# Example bring-your-own noise profile: Big Five test results plus a coded
+# interview. Use it from a person file with `noise: { profile: skeptical-controller }`
+# after adding this folder as a noise library (scenario `noise_libraries`,
+# `sim validate --noise-lib`, or `sim-mcp --noise-lib`).
+archetype: skeptical controller
+big_five:
+  source: IPIP-NEO-120, self-report
+  range: [1, 5]          # domain means on a 1..5 Likert scale
+  openness: 2.6
+  conscientiousness: 4.5
+  extraversion: 2.2
+  agreeableness: 3.0
+  neuroticism: 3.1
+interview:
+  source: semi-structured interview, 40 min, consented, anonymised
+  traits:
+    risk_appetite: 0.2
+  biases:
+    loss_aversion: 0.7
+    status_quo: 0.55
+  slips:
+    delay: 0.35
+  quotes:
+    - Show me the numbers from last quarter first.
+    - We tried something like that in 2019.
+  evidence:
+    traits.risk_appetite: "I don't sign anything new before the budget round."
+    biases.loss_aversion: "One bad month costs more than three good ones earn."

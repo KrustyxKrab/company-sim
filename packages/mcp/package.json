@@ -1,0 +1,18 @@
+{
+  "name": "@company-sim/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server for editing a Company Pack: create, edit and list employees and noise profiles.",
+  "main": "src/server.ts",
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "bin": { "sim-mcp": "src/index.ts" },
+  "dependencies": {
+    "@company-sim/engine": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "yaml": "^2.6.1",
+    "zod": "^3.25.76"
+  }
+}

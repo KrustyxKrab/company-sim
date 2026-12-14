@@ -9,7 +9,30 @@ v1 has the **headless core** and the **Watch & Talk UI**: an isometric view of t
 watch, steer from a command bar, and question person by person. Test mode with forked runs comes
 next, on top of the same event log.
 
-## Quick start
+## Quick start: out of the box
+
+```bash
+git clone https://github.com/KrustyxKrab/company-sim && cd company-sim
+pnpm onboard          # installs, then shows how to connect your AI client
+```
+
+Open the folder in Claude Code (the repo's `.mcp.json` registers the `company-sim` MCP server), or add
+the server to any MCP client with the snippet `pnpm sim init` prints. Then say *"Set up the company
+simulator for my company"* or use the server's `setup` prompt. The guided setup (`setup_status`)
+walks through:
+
+1. **Company**: name, mission, culture, teams, key numbers, topics (`create_company`)
+2. **People**: roles, approval limits, reporting lines, personalities, ideally from real MBTI,
+   Big Five, HEXACO or interview data (`create_employee`, `update_team`)
+3. **Scenario**: what you want to test (`create_scenario`)
+4. **Models**: nothing to configure; your AI client thinks unless you set a key
+5. **First run** and its report (`start_run`, `get_report`)
+6. **UI**: generated from the company's data (`build_ui`)
+7. **Hosting**: local, Docker, a managed container host or a remote MCP endpoint (`propose_hosting`, `choose_hosting`)
+
+Progress is saved in `.company-sim/state.json`, so the next session continues where you stopped.
+
+### From the command line
 
 ```bash
 pnpm install
@@ -25,7 +48,8 @@ Without an API key the simulator runs in **offline mode**: deterministic heurist
 every model call, so the whole pipeline (routing, wakes, tools, report) runs for free. Offline
 runs test the machinery, not behaviour; the report says so.
 
-For live runs, bring your own key (copy `.env.example` to `.env` and export it, or set it in your
+To run with no key at all, drive the simulator over MCP and let your AI client do the thinking (see
+[MCP native](#mcp-native)). For live runs from the CLI, bring your own key (copy `.env.example` to `.env` and export it, or set it in your
 shell). The default provider is [OpenCode Zen](https://opencode.ai/docs/zen) pay-per-token:
 
 | Tier | Used for | Default model | $ per 1M in / out |
@@ -135,13 +159,101 @@ For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-s
 
 | Add | Where |
 |---|---|
-| A person | `packs/<company>/people/<id>.yaml` (schema: `pack/schema.ts`), then `sim validate` |
+| A person | `packs/<company>/people/<id>.yaml` (schema: `pack/schema.ts`), then `sim validate`; or `create_employee` over MCP |
+| Your own personality data | `noise:` in a person file, or a reusable profile in `packs/<company>/noise/<id>.yaml`; see below |
 | A company | a new folder with `company.yaml`, `org.yaml`, `people/`, `instructions.md`, `skills/`, `sops/` |
 | People from ct-sim job JSONs | `pack/import-ctsim.ts`, see `scripts/build-terminal-pack.ts` |
 | A scenario | `scenarios/*.yaml` (inputs, success checks, budget, dials, runtime) |
 | A model provider | `PROVIDERS` and tier routes in `models/config.ts` (OpenAI- or Anthropic-style) |
 | An event store | implement `EventStore` (`events/store.ts`) |
 | A tool | add to `ActionSchema` + `ToolGateway.execute` with its contract and checks |
+
+## Bring your own human noise
+
+A person's `noise` no longer has to be a hand-tuned profile. It can be real personality data, which
+is compiled into the same `NoiseProfile` the engine always used (`noise/source.ts`). Existing
+profiles are valid as they are and compile to exactly themselves.
+
+| Input | Form |
+|---|---|
+| MBTI | letter type (`INTJ`, `ENFP-T`), four 0..1 strengths, or test scores toward I, N, F, P with `range: [0, 100]` |
+| Big Five | `openness, conscientiousness, extraversion, agreeableness, neuroticism` on any `range` (e.g. `[1, 5]`); MBTI is derived from it if none is given |
+| HEXACO | the six domains on any `range` |
+| Interview | `source`, trait/bias/slip estimates, `quotes` (become `voice`), `private_goal`, `evidence` per field |
+| Library profile | `profile: <id>` extends `noise/<id>.yaml` from the pack or an extra library folder |
+
+Precedence: explicit profile fields > interview > Big Five > HEXACO > MBTI hints > defaults. Every
+derived value records its origin in `provenance`, and bad input fails `sim validate` with the field
+path (`people/cfo.yaml: noise.big_five.openness: 7 is outside range [1, 5]`).
+
+```yaml
+# people/analyst.yaml (excerpt)
+noise:
+  profile: skeptical-controller     # from examples/noise, see that folder
+  interview:
+    source: intake interview 2026-12-01, consented
+    quotes: ["Where is the source for that number?"]
+  biases: { anchoring: 0.6 }         # explicit values always win
+```
+
+```bash
+pnpm sim noise examples/noise/skeptical-controller.yaml       # compile and show provenance
+pnpm sim validate packs/container-terminal --noise-lib examples/noise
+```
+
+Extra library folders go in a scenario as `noise_libraries: [../my-profiles]`, or `--noise-lib` on
+the CLI and MCP server. Keep only consented, anonymised data in shared libraries.
+
+## MCP native
+
+The whole simulator is an MCP server (`packages/mcp`, stdio). An AI client can shape the company,
+run scenarios, answer the model calls itself, read the event log and get the report, with no API
+key. The simulator is then the guide, the data layer and the engine; the thinking comes from the
+client. A key is still an option.
+
+```bash
+pnpm mcp                                   # workspace mode: setup_status creates or selects a company
+pnpm mcp --pack packs/container-terminal   # start with one company active
+pnpm mcp --http 0.0.0.0:8787               # Streamable HTTP at /mcp for hosted use (needs SIM_MCP_TOKEN)
+docker compose -f deploy/docker-compose.yml up -d   # same, with Postgres for durable event logs
+```
+
+**Where model calls go** (`models` on `start_run` / `chat_employee`):
+
+| models | Who thinks | Key |
+|---|---|---|
+| `byok` | provider models via the server's own key, as on the CLI | on the server |
+| `sampling` | the client's model via MCP `sampling/createMessage`; tiers become model preferences (T1 fast and cheap, T3 smart) | none |
+| `client` | the client itself: `pending_turns` returns each call's system and user prompt with the exact JSON shape, `answer_turns` answers it | none |
+| `offline` | deterministic heuristics; tests the machinery only | none |
+| `auto` (default) | `byok` if a key is set, else `sampling` if the client supports it, else `client` | |
+
+Answers go through the same validation as provider replies: bad JSON comes back once with the
+error, cached answers are reused, and the cost is metered as 0 because the client pays. In
+`client` mode T1 calls (glances, summaries, digests) stay on heuristics by default, so the client
+only answers the real employee turns (`heuristic_tiers` changes that). Embeddings are local when
+no key is set. The wall-clock budget is raised to 6 hours for external backends, since a person or
+an assistant is slower than an API.
+
+**Tools**
+
+| Group | Tools |
+|---|---|
+| Setup | `setup_status`, `create_scenario`, `build_ui`, `list_prop_kinds`, `propose_hosting`, `choose_hosting`, and the `setup` prompt |
+| Companies | `list_companies`, `select_company`, `create_company`, `update_team` |
+| Employees | `list_employees`, `get_employee`, `create_employee`, `update_employee`, `delete_employee`, `list_teams`, `validate_pack` |
+| Personality | `list_noise_profiles`, `preview_noise`, `save_noise_profile` |
+| Runs | `list_scenarios`, `start_run` (with your own `inputs` to test), `run_status`, `stop_run`, `close_world` |
+| Models | `pending_turns`, `answer_turns` |
+| Talk | `chat_employee`, `get_chat_replies` |
+| Data | `read_events`, `get_report` |
+
+Plus the `company-sim://guide` resource, the `simulate` prompt ("test this idea against a simulated
+company") and server instructions, so a client knows the workflow without reading this file.
+
+Employee tools take exactly the person schema, so what you create there is an ordinary
+`people/<id>.yaml` file. Every write is validated first (schema, noise compile, cross references,
+reporting cycles) and refused with the reasons if it would add a problem; nothing is written then.
 
 ## Layout
 
@@ -151,14 +263,16 @@ packages/engine/src
   world/     clock, projections (reducer), kernel (scheduler, budgets, stop rule)
   routing/   digest, rule filter, score, glance
   agent/     actions + contracts, brain loop, hosts (inproc, worker), tool gateway, context builder
-  noise/     dials, MBTI, daily state, biases, slips, today card
+  noise/     dials, MBTI, daily state, biases, slips, today card, bring-your-own noise sources
   models/    gateway (tiers, fallback, breakers, retry, cache, metering), HTTP adapters, embedders
-  pack/      Company Pack schema, loader + cross-checks, org graph, ct-sim importer
+  pack/      Company Pack schema, loader + cross-checks, editor, org graph, ct-sim importer
   scenario/  manifest, report + Change Receipt
   scene/     scene grammar: deriveScene, validateScene, prop vocabulary
 packages/server  live world: paced kernel, WebSocket event stream, chat/inject/control API
 packages/web     Vite + React, hairline line-art scene (iso/ vendored engine, scene/ figures and props)
-packages/cli     sim validate | run | chat | serve | worlds
+packages/cli     sim validate | noise | run | chat | serve | worlds | init
+packages/mcp     MCP server: company editing, runs, model turns (sampling or client), events, reports, setup
+examples/noise             bring-your-own noise examples (Big Five + interview, 16Personalities)
 packs/container-terminal   11 people from ct-sim role data (fictional company)
 scenarios/                 outreach pilot, warning-strike news
 ```

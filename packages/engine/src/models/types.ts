@@ -54,3 +54,24 @@ export interface Embedder {
   id: string;
   embed(texts: string[]): Promise<{ vectors: number[][]; usage: Usage }>;
 }
+
+/** What an external model backend is asked for: plain prompts, no keys, no routes. */
+export interface ExternalRequest {
+  tier: Tier;
+  purpose: string;
+  system: string;
+  user: string;
+  maxTokens: number;
+  temperature?: number;
+}
+
+/**
+ * A model backend outside the simulator, e.g. the connected MCP client's own
+ * model (sampling) or the client answering turns itself. The simulator holds
+ * no key and pays nothing; the client does the thinking.
+ */
+export interface ExternalCompleter {
+  /** Shown in logs and reports, e.g. "mcp-sampling", "mcp-client-turns". */
+  id: string;
+  complete(req: ExternalRequest): Promise<{ text: string; tokens_in?: number; tokens_out?: number; model?: string }>;
+}

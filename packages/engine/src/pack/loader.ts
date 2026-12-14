@@ -1,5 +1,8 @@
 // Reads a Company Pack folder:
-//   company.yaml, org.yaml, people/*.yaml, instructions.md, skills/*.md, sops/*.md
+//   company.yaml, org.yaml, people/*.yaml, noise/*.yaml, instructions.md, skills/*.md, sops/*.md
+// A person's `noise` may be a full profile or any bring-your-own noise source
+// (MBTI result, Big Five, HEXACO, interview, `profile: <library id>`); it is
+// compiled to a NoiseProfile here, so the rest of the engine sees one shape.
 // The design serves packs over MCP; this loader is the default "folder" source
 // behind the same PackSource interface, so an MCP-backed source can replace it.
 
@@ -7,7 +10,17 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
+import { compileNoise, NoiseSourceError, NoiseSourceSchema, type NoiseLibrary, type NoiseSource } from "../noise/source.ts";
 import { CompanySchema, OrgSchema, PersonSchema, type CompanyPack, type Person } from "./schema.ts";
+
+/** A person file as written on disk: the Person schema, with `noise` as any noise source. */
+export const PersonFileSchema = PersonSchema.extend({ noise: NoiseSourceSchema });
+export type PersonFile = z.input<typeof PersonFileSchema>;
+
+export interface PackLoadOptions {
+  /** Extra noise library folders, searched after the pack's own `noise/` folder. */
+  noiseLibraries?: string[];
+}
 
 export interface PackSource {
   load(): Promise<CompanyPack>;
@@ -37,8 +50,65 @@ function fmt(file: string, err: z.ZodError): string[] {
   return err.issues.map((i) => `${file}: ${i.path.join(".") || "(root)"}: ${i.message}`);
 }
 
+export const NOISE_ID = /^[a-z0-9][a-z0-9_-]*$/;
+
+/**
+ * Read noise library folders (`<id>.yaml`, each a NoiseSource). The pack's
+ * own `noise/` folder comes first; an id defined twice is a problem.
+ */
+export function loadNoiseLibrary(dirs: string[]): { library: Map<string, NoiseSource>; files: Map<string, string>; problems: string[] } {
+  const library = new Map<string, NoiseSource>();
+  const files = new Map<string, string>();
+  const problems: string[] = [];
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).sort()) {
+      if (!/\.ya?ml$/.test(f)) continue;
+      const id = f.replace(/\.ya?ml$/, "");
+      const file = path.join(dir, f);
+      if (!NOISE_ID.test(id)) {
+        problems.push(`${file}: noise profile id "${id}" must be lowercase letters, digits, - or _`);
+        continue;
+      }
+      if (files.has(id)) {
+        problems.push(`noise profile ${id} defined twice: ${files.get(id)} and ${file}`);
+        continue;
+      }
+      files.set(id, file);
+      library.set(id, readYaml(file) as NoiseSource);
+    }
+  }
+  // Every library entry must compile on its own.
+  for (const [id, src] of library) {
+    try {
+      compileNoise(src, library, [id]);
+    } catch (err) {
+      if (!(err instanceof NoiseSourceError)) throw err;
+      problems.push(...err.problems.map((p) => `${files.get(id)}: ${p}`));
+    }
+  }
+  return { library, files, problems };
+}
+
+/** Parse one person file and compile its noise. Problems are prefixed with `label`. */
+export function resolvePerson(raw: unknown, library: NoiseLibrary, label: string): { person?: Person; problems: string[] } {
+  const res = PersonFileSchema.safeParse(raw);
+  if (!res.success) return { problems: fmt(label, res.error) };
+  try {
+    const noise = compileNoise(res.data.noise, library);
+    const person = PersonSchema.parse({ ...res.data, noise });
+    return { person, problems: [] };
+  } catch (err) {
+    if (err instanceof NoiseSourceError) return { problems: err.problems.map((p) => `${label}: noise.${p}`) };
+    throw err;
+  }
+}
+
 export class FolderPackSource implements PackSource {
-  constructor(private readonly dir: string) {}
+  constructor(
+    private readonly dir: string,
+    private readonly opts: PackLoadOptions = {},
+  ) {}
 
   async load(): Promise<CompanyPack> {
     const problems: string[] = [];
@@ -48,13 +118,16 @@ export class FolderPackSource implements PackSource {
     const orgRes = OrgSchema.safeParse(readYaml(path.join(dir, "org.yaml")));
     if (!orgRes.success) problems.push(...fmt("org.yaml", orgRes.error));
 
+    const noise = loadNoiseLibrary([path.join(dir, "noise"), ...(this.opts.noiseLibraries ?? []).map((d) => path.resolve(d))]);
+    problems.push(...noise.problems);
+
     const people: Person[] = [];
     const peopleDir = path.join(dir, "people");
     for (const f of existsSync(peopleDir) ? readdirSync(peopleDir).sort() : []) {
       if (!f.endsWith(".yaml")) continue;
-      const res = PersonSchema.safeParse(readYaml(path.join(peopleDir, f)));
-      if (!res.success) problems.push(...fmt(`people/${f}`, res.error));
-      else people.push(res.data);
+      const res = resolvePerson(readYaml(path.join(peopleDir, f)), noise.library, `people/${f}`);
+      problems.push(...res.problems);
+      if (res.person) people.push(res.person);
     }
 
     const instructionsFile = path.join(dir, "instructions.md");
@@ -112,4 +185,4 @@ export function crossCheck(pack: CompanyPack): string[] {
   return problems;
 }
 
-export const loadPack = (dir: string): Promise<CompanyPack> => new FolderPackSource(dir).load();
+export const loadPack = (dir: string, opts: PackLoadOptions = {}): Promise<CompanyPack> => new FolderPackSource(dir, opts).load();
