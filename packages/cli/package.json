@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": { "sim": "src/index.ts" },
+  "bin": {
+    "sim": "src/index.ts"
+  },
   "dependencies": {
-    "@company-sim/engine": "workspace:*"
+    "@company-sim/engine": "workspace:*",
+    "@company-sim/server": "workspace:*"
   }
 }

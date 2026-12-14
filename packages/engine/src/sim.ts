@@ -21,6 +21,7 @@ export interface SimOptions {
   runtime?: "inproc" | "worker";
   store?: EventStore;
   log?: (line: string) => void;
+  onEvent?: (e: import("./events/types.ts").SimEvent) => void;
 }
 
 export async function createStore(runsDir: string): Promise<EventStore> {
@@ -51,7 +52,7 @@ export async function createSim(o: SimOptions) {
   const runtime = o.runtime ?? o.scenario.runtime;
   const host = runtime === "worker" ? new WorkerHost() : new InProcessHost();
   const worldId = o.worldId ?? `${o.scenario.id}-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
-  const kernel = new WorldKernel({ worldId, pack, scenario: { ...o.scenario, runtime }, store, gateway, embedder, host, log });
+  const kernel = new WorldKernel({ worldId, pack, scenario: { ...o.scenario, runtime }, store, gateway, embedder, host, log, onEvent: o.onEvent });
   return {
     worldId,
     pack,
