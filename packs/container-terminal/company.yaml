@@ -13,6 +13,10 @@ identity:
     - Skeptisch gegenüber Beratern und Tools, die den Betrieb nicht kennen
     - Konzernvorgaben werden ernst genommen, lokal aber pragmatisch umgesetzt
   tone: sachlich, kurz, Hafenjargon
+scene:
+  # Everything is derived from the topics and teams (see engine/src/scene/derive.ts);
+  # this only names the corner label. Add `props:` to choose figures by hand.
+  area: Logistics
 bmc:
   customer_segments: [Reedereien, Allianzen, Spediteure, Bahnoperateure]
   value_propositions: [Verlässliche Liegeplatz-Fenster, hohe Kranproduktivität, Hinterlandanbindung Bahn/LKW]

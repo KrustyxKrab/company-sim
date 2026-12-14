@@ -21,6 +21,8 @@ export interface Activity {
   kind: "glance" | "act";
   until: number; // performance.now()
   text?: string;
+  /** Part of a chain that started with your input. */
+  orange?: boolean;
 }
 
 export interface Front {
@@ -75,6 +77,12 @@ export function setState(patch: Partial<State>) {
 
 export function getState(): State {
   return state;
+}
+
+/** Plain subscription, for the imperative scene. Returns the unsubscribe. */
+export function subscribe(l: () => void): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
 }
 
 export function useStore<T>(sel: (s: State) => T): T {
@@ -169,16 +177,17 @@ function ingest(e: SimEvent, s: State, live: boolean) {
       }
     }
   }
-  if (live && e.type === "agent.woke" && actor) s.activity[actor] = { kind: "act", until: now + 4500 };
+  if (live && e.type === "agent.woke" && actor) s.activity[actor] = { kind: "act", until: now + 4500, orange };
   if (live && e.type === "agent.thought" && actor) {
     const a = s.activity[actor];
-    s.activity[actor] = { kind: "act", until: Math.max(a?.until ?? 0, now + 4500), text: String(e.payload.thought ?? "") };
+    s.activity[actor] = { kind: "act", until: Math.max(a?.until ?? 0, now + 4500), text: String(e.payload.thought ?? ""), orange: orange || a?.orange };
   }
   const text = describe(e);
   if (text) s.caption = { text, eventId: e.id, at: now };
 }
 
 export function onHello(h: Hello) {
+  state = { ...state, hello: h }; // names resolve against the new company while replaying
   const s: State = { ...state, hello: h, events: [], parcels: [], fronts: [], activity: {}, traffic: {}, orange: new Set(), caption: null };
   for (const e of h.events) ingest(e, s, false);
   s.events = [...h.events];

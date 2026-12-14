@@ -15,6 +15,7 @@ import {
   ScenarioInputSchema,
   type Scenario,
   type SimEvent,
+  deriveScene,
 } from "@company-sim/engine";
 
 export interface ServerOptions {
@@ -149,6 +150,7 @@ export async function startServer(o: ServerOptions) {
       offline: sim.gateway.offline,
       scenario: { id: o.scenario.id, title: o.scenario.title, task: o.scenario.task },
       company: { id: pack.company.id, name: pack.company.name, summary: pack.company.summary, language: pack.company.language },
+      scene: deriveScene(pack),
       teams: pack.org.teams,
       people: pack.people.map((p) => ({
         id: p.id,

@@ -65,6 +65,8 @@ export interface Hello {
   offline: boolean;
   scenario: { id: string; title: string; task: string };
   company: { id: string; name: string; summary: string; language: string };
+  /** The scene the engine derived from the pack (engine/src/scene/derive.ts). */
+  scene: SceneSpec;
   teams: Team[];
   people: PersonInfo[];
   events: SimEvent[];
@@ -80,4 +82,19 @@ export interface RoutingStage {
   threshold?: number;
   decision?: "ignore" | "note" | "act";
   reason?: string;
+}
+
+export interface PropSpec {
+  kind: string;
+  near: string;
+  label: string;
+  reacts_to: string[];
+  derived: boolean;
+}
+
+export interface SceneSpec {
+  area: string;
+  props: PropSpec[];
+  theme: { mode: "auto" | "light" | "dark"; accent: string };
+  why: string[];
 }
