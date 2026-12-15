@@ -54,12 +54,13 @@ export interface State {
   activity: Record<string, Activity>;
   parcels: Parcel[];
   fronts: Front[];
+  /** What each person last did, in words, with the simulated time. */
+  doing: Record<string, { text: string; at: number }>;
   /** Message counts between teams, key "a|b" sorted. */
   traffic: Record<string, number>;
   orange: Set<string>;
   selected: string | null;
   focusEvent: string | null;
-  showThoughts: boolean;
   /** What the composer is set to; the scene and the start guide preset it. */
   composer: { mode: ComposeMode; to: string[] };
   /** The user has sent something this session (the start guide goes away). */
@@ -74,13 +75,13 @@ let state: State = {
   clock: null,
   people: {},
   activity: {},
+  doing: {},
   parcels: [],
   fronts: [],
   traffic: {},
   orange: new Set(),
   selected: null,
   focusEvent: null,
-  showThoughts: false,
   composer: { mode: "message", to: [] },
   started: false,
   caption: null,
@@ -114,6 +115,9 @@ export function useStore<T>(sel: (s: State) => T): T {
   );
 }
 
+/** "Dr. Karin Albers" → "Karin": the name a colleague would use. */
+export const firstName = (name: string) => name.replace(/^(Dr\.|Prof\.)\s+/g, "").split(" ")[0]!;
+
 export const agentOf = (source: string): string | null => (source.startsWith("agent:") ? source.slice(6) : null);
 
 export function personName(id: string | null): string {
@@ -130,6 +134,20 @@ function isOrange(e: SimEvent, orange: Set<string>): boolean {
   // your own input starts a chain; the scenario's scripted inputs do not
   const yours = e.type === "user.chat" || (e.type === "input.injected" && e.payload.origin === "you");
   return yours || (!!e.correlation_id && orange.has(e.correlation_id)) || (!!e.causation_id && orange.has(e.causation_id));
+}
+
+/** What you are testing right now: your latest input, in a few words. Null until you send something. */
+export function latestInput(events: SimEvent[]): string | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    const p = e.payload;
+    if (e.type === "user.chat") return `Message to ${e.audience.map(personName).join(", ")}: "${String(p.body).slice(0, 90)}"`;
+    if (e.type === "input.injected" && p.origin === "you") {
+      const what = p.kind === "news" ? "News" : p.external_sender && p.external_sender !== "user" ? `Email from ${p.external_sender}` : "Email";
+      return `${what}: ${String(p.title ?? p.body).slice(0, 90)}`;
+    }
+  }
+  return null;
 }
 
 /** Plain-language caption for the "what is happening now" line. Returns null for background events. */
@@ -149,6 +167,8 @@ export function describe(e: SimEvent): string | null {
       const to = (p.to as string[]).map((t) => (t === "external:user" ? "you" : t.startsWith("external:") ? t.slice(9) : personName(t))).join(", ");
       return `${who} → ${to}${p.subject ? `: ${p.subject}` : ""}`;
     }
+    case "agent.thought":
+      return `${who} thinks: ${String(p.thought ?? "").slice(0, 140)}`;
     case "agent.woke":
       return `${who} picks this up`;
     case "state.patched":
@@ -207,13 +227,21 @@ function ingest(e: SimEvent, s: State, live: boolean) {
   }
   const text = describe(e);
   if (text) s.caption = { text, eventId: e.id, at: now };
+  if (text && actor) {
+    // "picks this up" says little on its own: name what they picked up
+    const cause = e.type === "agent.woke" && e.causation_id ? [...s.events].reverse().find((x) => x.id === e.causation_id) : undefined;
+    const about = cause?.payload.subject ?? cause?.payload.title;
+    s.doing[actor] = { text: about ? `picks up "${about}"` : text.replace(`${personName(actor)} `, "").replace(/^→ /, "wrote to "), at: e.ts_sim };
+  }
 }
 
 export function onHello(h: Hello) {
   state = { ...state, hello: h }; // names resolve against the new company while replaying
-  const s: State = { ...state, hello: h, events: [], parcels: [], fronts: [], activity: {}, traffic: {}, orange: new Set(), caption: null };
-  for (const e of h.events) ingest(e, s, false);
-  s.events = [...h.events];
+  const s: State = { ...state, hello: h, events: [], parcels: [], fronts: [], activity: {}, doing: {}, traffic: {}, orange: new Set(), caption: null };
+  for (const e of h.events) {
+    ingest(e, s, false);
+    s.events.push(e); // so later events can look up their cause
+  }
   s.clock = h.clock;
   s.people = h.peopleState;
   state = s;
@@ -225,6 +253,7 @@ export function onEvent(e: SimEvent) {
     ...state,
     events: state.events.length > 4000 ? state.events.slice(-3000) : state.events,
     activity: { ...state.activity },
+    doing: { ...state.doing },
     parcels: [...state.parcels],
     fronts: [...state.fronts],
     traffic: { ...state.traffic },

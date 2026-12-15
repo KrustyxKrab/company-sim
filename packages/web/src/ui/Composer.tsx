@@ -2,7 +2,7 @@
 // outside, or publish news. Picking a person in the scene fills "To".
 
 import { useEffect, useRef, useState } from "react";
-import { api, setState, useStore, type ComposeMode } from "../store";
+import { api, firstName, setState, useStore, type ComposeMode } from "../store";
 
 const MODES: Array<{ id: ComposeMode; label: string; hint: string }> = [
   { id: "message", label: "Message", hint: "Chat with one person as yourself" },
@@ -13,7 +13,7 @@ const MODES: Array<{ id: ComposeMode; label: string; hint: string }> = [
 export function Composer() {
   const hello = useStore((s) => s.hello);
   const { mode, to } = useStore((s) => s.composer);
-  const [from, setFrom] = useState("Lena Vogt (Portlytics)");
+  const [from, setFrom] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -63,6 +63,7 @@ export function Composer() {
     }
   };
 
+  const mac = navigator.platform.toLowerCase().includes("mac");
   return (
     <form
       className="composer"
@@ -71,62 +72,70 @@ export function Composer() {
         void send();
       }}
     >
-      <div className="segmented" role="tablist" aria-label="What to send">
-        {MODES.map((m) => (
-          <button type="button" key={m.id} role="tab" aria-selected={mode === m.id} title={m.hint} onClick={() => set({ mode: m.id, to: to.slice(0, 1) })}>
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="fields">
+      <div className="head">
+        <div className="segmented" role="tablist" aria-label="What to send">
+          {MODES.map((m) => (
+            <button type="button" key={m.id} role="tab" aria-selected={mode === m.id} title={m.hint} onClick={() => set({ mode: m.id, to: to.slice(0, 1) })}>
+              {m.label}
+            </button>
+          ))}
+        </div>
         {mode !== "news" && (
-          <div className="field to">
-            <label htmlFor="c-to">To</label>
-            <select id="c-to" value={to[0] ?? ""} onChange={(e) => set({ to: e.target.value ? [e.target.value] : [] })}>
-              <option value="">Choose a person…</option>
+          <label className="to-chip">
+            <span className="muted">To</span>
+            <select aria-label="To" value={to[0] ?? ""} onChange={(e) => set({ to: e.target.value ? [e.target.value] : [] })}>
+              <option value="">pick someone in the world…</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}, {p.title}
                 </option>
               ))}
             </select>
-          </div>
+          </label>
         )}
-        {mode === "email" && (
-          <div className="field from">
-            <label htmlFor="c-from">From</label>
-            <input id="c-from" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Name (Company)" />
-          </div>
-        )}
-        {mode !== "message" && (
-          <div className="field subject">
-            <label htmlFor="c-subject">{mode === "news" ? "Headline" : "Subject"}</label>
-            <input id="c-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={mode === "news" ? "ver.di announces a warning strike" : "Pilot for predictive maintenance"} />
-          </div>
-        )}
-        <div className="field body">
-          <label htmlFor="c-body">{mode === "message" ? "Message" : "Text"}</label>
-          <textarea
-            id="c-body"
-            ref={bodyRef}
-            value={body}
-            rows={2}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-            placeholder={mode === "message" ? (to[0] ? `Ask ${name(to[0]).split(" ")[0]} something` : "Pick who to talk to first") : "What it says"}
+      </div>
+
+      <div className="body">
+      {mode !== "message" && (
+        <div className="line">
+          {mode === "email" && <input aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="From (name, company)" />}
+          <input
+            aria-label={mode === "news" ? "Headline" : "Subject"}
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder={mode === "news" ? "Headline" : "Subject"}
           />
         </div>
-        <button className="btn primary send" type="submit" disabled={!ready || sending}>
-          {sending ? "Sending…" : "Send"}
+      )}
+
+      <textarea
+        aria-label={mode === "message" ? "Message" : "Text"}
+        ref={bodyRef}
+        value={body}
+        rows={2}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
+            e.preventDefault();
+            void send();
+          }
+        }}
+        placeholder={mode === "message" ? (to[0] ? `Ask ${firstName(name(to[0]))} something…` : "Click a person in the world to talk to them") : "What it says…"}
+      />
+      </div>
+
+      <div className="foot">
+        <span className="hints">
+          {note ? <span className={`note ${note.ok ? "" : "danger"}`}>{note.text}</span> : <><span className="kbd">click</span> a person to pick them <span>·</span> <span className="kbd">⇧ ↵</span> new line</>}
+        </span>
+        {sending && <span className="spin" aria-label="Sending" />}
+        <button className="btn send" type="submit" disabled={!ready || sending}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></svg>
+          Send
+          <span className="kbd">{mac ? "⌘" : "Ctrl"}</span>
+          <span className="kbd">↵</span>
         </button>
       </div>
-      {note && <div className={`note ${note.ok ? "" : "danger"}`}>{note.text}</div>}
     </form>
   );
 }

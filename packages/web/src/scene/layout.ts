@@ -20,7 +20,7 @@ export interface Layout {
   size: number;
 }
 
-const SEAT = 1.35;
+export const SEAT = 2.1; // room for a first name under each figure
 
 export function buildLayout(teams: Team[], people: PersonInfo[]): Layout {
   const members = (t: string) => people.filter((p) => p.team === t).map((p) => p.id);
@@ -30,7 +30,7 @@ export function buildLayout(teams: Team[], people: PersonInfo[]): Layout {
   const others = teams.filter((t) => t !== center && !ring.includes(t));
 
   const pos: Record<string, { x: number; z: number; angle: number }> = { [center.id]: { x: 0, z: 0, angle: 0 } };
-  const R = 6.4;
+  const R = 8;
   ring.forEach((t, i) => {
     const angle = (i / Math.max(1, ring.length)) * Math.PI * 2 + Math.PI / 4;
     pos[t.id] = { x: Math.cos(angle) * R, z: Math.sin(angle) * R, angle };
@@ -45,7 +45,7 @@ export function buildLayout(teams: Team[], people: PersonInfo[]): Layout {
       if (!parent) continue;
       const siblings = others.filter((o) => o.parent === t.parent && placed.has(o.id)).length;
       const angle = parent.angle + 0.55 * (siblings % 2 === 0 ? 1 : -1) * (1 + Math.floor(siblings / 2));
-      const r = Math.hypot(parent.x, parent.z) + 3.9;
+      const r = Math.hypot(parent.x, parent.z) + 5.2;
       pos[t.id] = { x: Math.cos(angle) * r, z: Math.sin(angle) * r, angle };
       placed.add(t.id);
     }

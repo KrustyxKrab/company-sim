@@ -15,11 +15,10 @@ function useTheme(): [Mode, () => void] {
   const mode: Mode = own ?? (theme && theme.mode !== "auto" ? theme.mode : system());
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle("dark", mode === "dark");
+    root.dataset.theme = mode; // design.css switches on [data-theme]
     root.style.colorScheme = mode;
-    // the pack may choose its accent; it still lands in the one token everything reads
-    if (theme?.accent) root.style.setProperty("--color-accent", theme.accent);
-  }, [mode, theme?.accent]);
+    // ponytail: the pack's own accent is ignored; the Inplicit tokens decide colours
+  }, [mode]);
   return [
     mode,
     () => {
