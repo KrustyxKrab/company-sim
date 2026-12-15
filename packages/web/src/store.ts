@@ -273,4 +273,6 @@ export const api = {
   chat: (agent: string, text: string) => post("/api/chat", { agent, text }),
   inject: (b: { kind: string; to?: string[]; from?: string; title?: string; body: string; channel?: string }) => post("/api/inject", b),
   reset: () => post("/api/reset", {}),
+  /** Save what was sent in as a repeatable test (scenarios/<id>.yaml). */
+  saveTest: (b: { id: string; title?: string; task?: string; overwrite?: boolean }) => post("/api/save-test", b) as Promise<{ file: string; inputs: number }>,
 };

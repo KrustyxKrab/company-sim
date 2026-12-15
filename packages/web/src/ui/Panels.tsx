@@ -63,7 +63,10 @@ export function Feed() {
   return (
     <div className="panel">
       <StartGuide />
-      <h2>What happened</h2>
+      <div className="feed-head">
+        <h2>What happened</h2>
+        {orange.size > 0 && <SaveTest />}
+      </div>
       {items.length === 0 && <p className="muted">Nothing yet. Press Play to let the day run, or send something below the map.</p>}
       <ol className="feed">
         {items.map((e) => {
@@ -85,6 +88,49 @@ export function Feed() {
         })}
       </ol>
     </div>
+  );
+}
+
+/** Keep what you sent in as a test you can replay later (after a change, or many times). */
+function SaveTest() {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!open) {
+    return msg ? (
+      <span className="small muted">{msg}</span>
+    ) : (
+      <button className="btn quiet small" onClick={() => setOpen(true)} title="Replay what you sent in later, e.g. after a change or many times">
+        Save as test
+      </button>
+    );
+  }
+  const save = async () => {
+    try {
+      const r = await api.saveTest({ id: name, title: name });
+      setMsg(`Saved ${r.inputs} input(s) to ${r.file}`);
+      setOpen(false);
+    } catch (err) {
+      setMsg((err as Error).message);
+    }
+  };
+  return (
+    <form
+      className="save-test"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <input autoFocus placeholder="Name, e.g. pilot-offer-v1" value={name} onChange={(e) => setName(e.target.value)} aria-label="Test name" />
+      <button className="btn primary small" disabled={!name.trim()}>
+        Save
+      </button>
+      <button type="button" className="btn quiet small" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+      {msg && <p className="small muted">{msg}</p>}
+    </form>
   );
 }
 

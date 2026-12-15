@@ -27,9 +27,9 @@ command) prints the config to paste. The guided setup (`setup_status`) walks thr
 1. **Company**: name, mission, culture, teams, key numbers, topics (`create_company`)
 2. **People**: roles, approval limits, reporting lines, personalities, ideally from real MBTI,
    Big Five, HEXACO or interview data (`create_employee`, `update_team`)
-3. **Scenario**: what you want to test (`create_scenario`)
-4. **Models**: nothing to configure; your AI client thinks unless you set a key
-5. **First run** and its report (`start_run`, `get_report`)
+3. **Models**: nothing to configure; your AI client thinks unless you set a key
+4. **Test something**: send in anything (an email, offer, idea, policy, news, a price change) and read the report (`start_run { inputs }`, `get_report`)
+5. **Save a test** to repeat it, optional (`save_test`, `create_scenario`)
 6. **UI**: generated from the company's data (`build_ui`)
 7. **Hosting**: local, Docker, a managed container host or a remote MCP endpoint (`propose_hosting`, `choose_hosting`)
 
@@ -39,17 +39,24 @@ Progress is saved in `.company-sim/state.json`, so the next session continues wh
 
 ```bash
 pnpm install
-pnpm sim validate packs/<your-company>
-pnpm sim run scenarios/<your-scenario>.yaml          # live if a key is set, else offline
-pnpm sim run scenarios/<your-scenario>.yaml --offline --runtime inproc
-pnpm sim chat scenarios/<your-scenario>.yaml <person-id>   # talk to one person (terminal)
-pnpm serve scenarios/<your-scenario>.yaml            # Watch & Talk UI on http://localhost:4173
+pnpm sim validate packs/<company>
+pnpm serve [<company>]                                # Watch & Talk UI on http://localhost:4173; send anything in from there
+pnpm sim run [<company>] --input '{"kind":"email","from":"You (Your Co)","to":["<person-id>"],"title":"...","body":"..."}'
+pnpm sim chat [<company>] <person-id>                 # talk to one person (terminal)
+pnpm sim run scenarios/<saved-test>.yaml              # replay a saved test (live if a key is set, else offline)
 pnpm test
 ```
 
+The simulation is scenario-agnostic: it needs only a company (default: the selected one). What you
+want to test comes in as inputs while it runs: an email or chat to someone, an offer, an idea, a
+policy, news, or a state change (a price, a budget cut). That works the same for your own
+organisation and for a customer you want to test something on upfront. A scenario file is only a
+saved test: the same inputs and success checks, to replay after a change or run many times ("Save
+as test" in the UI, `save_test` over MCP).
+
 The repo ships with no company: `packs/` and `scenarios/` start empty and fill up through the guided
-setup or the grounding playbook. To try the commands without your own company, point them at the
-test fixture: `pnpm sim run test/fixtures/scenarios/outreach-predictive-maintenance.yaml --offline`.
+setup or the grounding playbook. To try the commands without your own company, use the test
+fixture: `pnpm serve test/fixtures/container-terminal --offline`.
 
 Without an API key the simulator runs in **offline mode**: deterministic heuristics stand in for
 every model call, so the whole pipeline (routing, wakes, tools, report) runs for free. Offline
@@ -132,7 +139,7 @@ scenario input / news / chat / agent message
 
 ## Watch & Talk UI
 
-`pnpm serve <scenario.yaml> [--speed 6] [--offline]` builds the web app and runs the world at a
+`pnpm serve [<company>|<saved-test.yaml>] [--speed 6] [--offline]` builds the web app and runs the world at a
 paced speed (simulated minutes per real second), streaming events over WebSocket. The browser
 holds no simulation state.
 
@@ -178,7 +185,7 @@ A new prop kind is a keyword entry in `PROP_KINDS` (engine) plus a figure regist
 `registerProp` in `packages/web/src/scene/props.ts`. The drawing engine is hairline's, vendored
 under `packages/web/src/iso` (MIT).
 
-For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-sim/web dev`
+For UI development run `pnpm sim serve <company>` and `pnpm --filter @company-sim/web dev`
 (Vite on :5173, proxied to the sim server on :4173).
 
 ## Extending
@@ -189,7 +196,7 @@ For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-s
 | Your own personality data | `noise:` in a person file, or a reusable profile in `packs/<company>/noise/<id>.yaml`; see below |
 | A company | a new folder with `company.yaml`, `org.yaml`, `people/`, `instructions.md`, `skills/`, `sops/` |
 | People from ct-sim job JSONs | `pack/import-ctsim.ts`, see `scripts/build-terminal-pack.ts` |
-| A scenario | `scenarios/*.yaml` (inputs, success checks, budget, dials, runtime) |
+| A saved test | `scenarios/*.yaml` (inputs, success checks, budget, dials, runtime); "Save as test" in the UI or `save_test` writes one |
 | A model provider | `PROVIDERS` and tier routes in `models/config.ts` (OpenAI- or Anthropic-style) |
 | An event store | implement `EventStore` (`events/store.ts`) |
 | A tool | add to `ActionSchema` + `ToolGateway.execute` with its contract and checks |
@@ -315,7 +322,7 @@ an assistant is slower than an API.
 | Companies | `list_companies`, `select_company`, `create_company`, `update_team` |
 | Employees | `list_employees`, `get_employee`, `create_employee`, `update_employee`, `delete_employee`, `list_teams`, `validate_pack` |
 | Personality | `list_noise_profiles`, `preview_noise`, `save_noise_profile` |
-| Runs | `list_scenarios`, `start_run` (with your own `inputs` to test), `run_status`, `stop_run`, `close_world` |
+| Runs | `start_run` (a company plus your `inputs`, or a saved test), `start_ensemble`, `get_ensemble_result`, `save_test`, `list_scenarios`, `run_status`, `stop_run`, `close_world` |
 | Models | `pending_turns`, `answer_turns` |
 | Talk | `chat_employee`, `get_chat_replies` |
 | Data | `read_events`, `get_report` |

@@ -11,8 +11,8 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { summariseEnsemble, compareResults, NewCompanySchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { summariseEnsemble, compareResults, inputsFromEvents, NewCompanySchema, openScenario, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, scenarioYaml, SuccessCheckSchema, TeamSchema, TierSchema, type Scenario } from "@company-sim/engine";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
@@ -60,7 +60,7 @@ export function createSimServer(opts: ServerOptions = {}, shared?: Shared): McpS
   const { ws, runs } = shared ?? createShared(opts);
   const server = new McpServer({ name: "company-sim", version: "0.3.0" }, { instructions: GUIDE.instructions });
   registerCompanyTools(server, ws);
-  registerSimTools(server, runs, ws.scenariosDir);
+  registerSimTools(server, runs, ws);
   registerSetupTools(server, ws, runs);
   registerGuide(server);
   registerGroundingTools(server, ws);
@@ -262,7 +262,22 @@ function scenarioFiles(dir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort().map((f) => path.join(dir, f)) : [];
 }
 
-function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: string) {
+function registerSimTools(server: McpServer, runs: RunManager, ws: Workspace) {
+  const scenariosDir = ws.scenariosDir;
+  /** A saved test if named, else the named or active company with defaults: the simulation is open. */
+  const target = (a: { scenario?: string; company?: string }): { scenarioFile?: string; base?: Scenario } => {
+    if (a.scenario) return { scenarioFile: resolveScenario(a.scenario) };
+    const dir = a.company ? path.join(ws.packsDir, a.company) : ws.activeDir();
+    if (!dir || !existsSync(path.join(dir, "company.yaml"))) {
+      throw new Error(a.company ? `no company "${a.company}" (see list_companies)` : "no company selected: select_company or create_company first (setup_status shows every step)");
+    }
+    return { base: openScenario(dir) };
+  };
+  const needInputs = (t: { scenarioFile?: string }, inputs?: unknown[]) => {
+    if (!t.scenarioFile && !inputs?.length) {
+      throw new Error("nothing to test: pass inputs (an email, offer, idea, policy, news or state change, at a simulated day/hour), or a saved test as scenario");
+    }
+  };
   const resolveScenario = (ref: string) => {
     if (existsSync(ref)) return path.resolve(ref);
     for (const f of scenarioFiles(scenariosDir)) {
@@ -282,8 +297,8 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
   server.registerTool(
     "list_scenarios",
     {
-      title: "List scenarios",
-      description: "Scenario manifests that can be run: id, title, pack, task, number of inputs and success checks.",
+      title: "List saved tests",
+      description: "Saved tests (scenario files) that can be replayed with start_run { scenario: id }: id, title, company, task, number of inputs and success checks. You do not need one to run: start_run { inputs } tests anything against the company directly.",
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
@@ -306,9 +321,10 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
         "Start a scenario run in the background and return its world id. Poll run_status. With models=client the run waits on you: " +
         "call pending_turns, answer each with answer_turns, repeat until run_status says finished, then get_report.",
       inputSchema: {
-        scenario: z.string().describe("Scenario id (see list_scenarios) or path to a scenario YAML"),
+        scenario: z.string().optional().describe("A saved test to replay (id from list_scenarios or a path). Leave out to test against the company directly with `inputs`"),
+        company: z.string().optional().describe("Company id; default the active one. Used when no scenario is given"),
         models: Models,
-        world: z.string().optional().describe("World id; default <scenario>-run-<time>"),
+        world: z.string().optional().describe("World id; default <company or test>-run-<time>"),
         heuristic_tiers: z.array(TierSchema).optional().describe('Tiers answered by heuristics instead of a model. Default ["T1"] for client turns (fewer round trips), none otherwise'),
         max_sim_days: z.number().positive().optional(),
         max_wakes: z.number().int().positive().optional(),
@@ -316,7 +332,7 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
         inputs: z
           .array(ScenarioInputSchema)
           .optional()
-          .describe("Your own inputs to test (an email, idea, offer, news, state patch) at a simulated day/hour; added to the scenario's inputs"),
+          .describe("What to test, sent into the company at a simulated day/hour: an email or chat to someone, an offer, an idea, a policy, news, or a state change (patches). Added to a saved test's own inputs"),
         replace_inputs: z.boolean().default(false).describe("Use only `inputs`, dropping the scenario's own"),
         task: z.string().optional().describe("What the run should find out; shown in the report"),
         uncertainty: z.number().min(0).max(3).optional().describe("Spread for values we are unsure about (drawn per run from their confidence). 0 = best estimates only; default the scenario's, 1"),
@@ -324,9 +340,11 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
     },
     async (a) =>
       guard(async () => {
+        const t = target(a);
+        needInputs(t, a.inputs);
         const run = await runs.start(server.server, {
           uncertaintyScale: a.uncertainty,
-          scenarioFile: resolveScenario(a.scenario),
+          ...t,
           kind: "run",
           models: a.models,
           world: a.world,
@@ -402,13 +420,14 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
     {
       title: "Chat with an employee",
       description:
-        "Talk to one person. Without `world`, opens a quiet chat world from `scenario`. Returns their replies, or done=false after wait_seconds " +
+        "Talk to one person. Without `world`, opens a quiet chat world for the active company (or `company`, or a saved test). Returns their replies, or done=false after wait_seconds " +
         "(with models=client, answer pending_turns, then call get_chat_replies).",
       inputSchema: {
         person: z.string(),
         text: z.string(),
         world: z.string().optional().describe("An open world (from start_run or an earlier chat)"),
-        scenario: z.string().optional().describe("Scenario id or path, used to open a chat world when `world` is not given"),
+        scenario: z.string().optional().describe("A saved test to open the chat world from; default the active company"),
+        company: z.string().optional().describe("Company id for a new chat world; default the active one"),
         models: Models,
         wait_seconds: z.number().min(0).max(120).default(20),
       },
@@ -417,8 +436,7 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
       guard(async () => {
         let world = a.world;
         if (!world) {
-          if (!a.scenario) throw new Error("give world or scenario");
-          world = (await runs.start(server.server, { scenarioFile: resolveScenario(a.scenario), kind: "chat", models: a.models })).info.world;
+          world = (await runs.start(server.server, { ...target(a), kind: "chat", models: a.models })).info.world;
         }
         const res = await runs.chat(world, a.person, a.text, a.wait_seconds * 1000);
         return { world, ...res, pending_turns: runs.turns.pending(world).length };
@@ -524,7 +542,8 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
         "are drawn anew in each run, and the human noise differs too. Then call get_ensemble_result with the worlds: it reports how often each person " +
         "acted, how often each check passed, and which unknown values changed the outcome. With models=client every run asks you for turns.",
       inputSchema: {
-        scenario: z.string(),
+        scenario: z.string().optional().describe("A saved test; leave out to test the company directly with `inputs`"),
+        company: z.string().optional().describe("Company id; default the active one"),
         runs: z.number().int().min(2).max(20).default(5),
         models: Models,
         inputs: z.array(ScenarioInputSchema).optional(),
@@ -538,13 +557,14 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
     },
     async (a) =>
       guard(async () => {
-        const file = resolveScenario(a.scenario);
-        const base = path.basename(file).replace(/\.ya?ml$/, "");
+        const t = target(a);
+        needInputs(t, a.inputs);
+        const base = t.scenarioFile ? path.basename(t.scenarioFile).replace(/\.ya?ml$/, "") : path.basename(t.base!.packDir);
         const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
         const worlds: string[] = [];
         for (let i = 0; i < a.runs; i++) {
           const run = await runs.start(server.server, {
-            scenarioFile: file,
+            ...t,
             kind: "run",
             models: a.models,
             world: `${base}-ens-${stamp}-${i + 1}`,
@@ -585,6 +605,36 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
             draws: r.uncertainty?.draws ?? [],
           })),
         );
+      }),
+  );
+
+  server.registerTool(
+    "save_test",
+    {
+      title: "Save a test",
+      description:
+        "Save what was sent into a world (its inputs: emails, offers, news, chats) as a repeatable test in scenarios/<id>.yaml, with optional success checks. " +
+        "Replay it later with start_run { scenario: id } or start_ensemble, e.g. after changing the company or to compare variants.",
+      inputSchema: {
+        world: z.string(),
+        id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+        title: z.string().optional(),
+        task: z.string().optional().describe("What the test should find out"),
+        success: z.array(SuccessCheckSchema).default([]),
+        overwrite: z.boolean().default(false),
+      },
+    },
+    async (a) =>
+      guard(async () => {
+        const r = runs.get(a.world);
+        const inputs = inputsFromEvents(await r.sim.store.read(a.world));
+        if (!inputs.length) throw new Error(`world ${a.world} received no inputs yet`);
+        const file = path.join(scenariosDir, `${a.id}.yaml`);
+        if (existsSync(file) && !a.overwrite) throw new Error(`a test named ${a.id} exists (overwrite: true to replace it)`);
+        const base = openScenario(r.sim.pack.dir);
+        mkdirSync(scenariosDir, { recursive: true });
+        writeFileSync(file, scenarioYaml({ ...base, id: a.id, title: a.title ?? a.id, task: a.task ?? "", inputs, success: a.success }, file));
+        return { saved: path.relative(process.cwd(), file), inputs: inputs.length, checks: a.success.length };
       }),
   );
 

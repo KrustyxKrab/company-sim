@@ -1,16 +1,21 @@
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
-import { loadScenario } from "@company-sim/engine";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { loadScenario, openScenario } from "@company-sim/engine";
 import { startServer } from "../src/index.ts";
 
 const ROOT = path.resolve(__dirname, "../../..");
 let srv: Awaited<ReturnType<typeof startServer>>;
+const SAVED = mkdtempSync(path.join(tmpdir(), "tests-"));
 const base = () => `http://127.0.0.1:${srv.port}`;
 
 beforeAll(async () => {
   srv = await startServer({
-    scenario: { ...loadScenario(path.join(ROOT, "test/fixtures/scenarios/outreach-predictive-maintenance.yaml")), inputs: [] },
+    // A company alone: the simulation is open, tests come in from the UI.
+    scenario: openScenario(path.join(ROOT, "test/fixtures/container-terminal")),
+    scenariosDir: SAVED,
     port: 41000 + Math.floor(Math.random() * 1000),
     mode: "offline",
     runtime: "inproc",
@@ -56,5 +61,18 @@ describe("live server", () => {
     const c = await (await post("/api/control", { playing: false, speed: 9999 })).json();
     expect(c.playing).toBe(false);
     expect(c.speed).toBe(240);
+  });
+
+  it("saves what was sent in as a replayable test", async () => {
+    expect((await post("/api/save-test", { id: "" })).status).toBe(400);
+    const r = await post("/api/save-test", { id: "Buyer Offer", title: "Offer to the buyer" });
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    const file = path.join(SAVED, "buyer-offer.yaml");
+    expect(readFileSync(file, "utf8")).toMatch(/kind: email/);
+    const replay = loadScenario(file);
+    expect(replay.packDir).toBe(path.join(ROOT, "test/fixtures/container-terminal"));
+    expect(replay.inputs.length).toBe(body.inputs);
+    expect((await post("/api/save-test", { id: "buyer-offer" })).status).toBe(409);
   });
 });

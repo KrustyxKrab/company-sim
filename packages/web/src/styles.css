@@ -168,3 +168,8 @@ button.src { background: none; border: 0; padding: 0; font: inherit; font-size: 
 .topbar .company.link { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 table.fields td.right { width: 84px; text-align: right; padding-right: 0; }
 table.fields .src { white-space: normal; text-align: right; line-height: 1.3; }
+.feed-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.save-test { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+.save-test input { flex: 1; min-width: 120px; font: inherit; font-size: var(--text-sm); padding: 4px var(--space-2); border: var(--border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
+.save-test p { flex-basis: 100%; margin: 0; }
+.btn.small { font-size: var(--text-sm); padding: 3px var(--space-2); }
