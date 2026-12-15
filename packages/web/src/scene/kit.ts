@@ -23,6 +23,10 @@ export interface Read {
   hint: string;
   /** Bottom right: the live read-out, e.g. "box 1 of 6 · hoisted". */
   read: string;
+  /** For a person: what they are doing or last did, in words. */
+  doing?: string;
+  /** "busy" while they work on it, "acc" when your input caused it. */
+  tone?: "busy" | "acc" | "";
 }
 
 /** A world rectangle on the ground: x0, y0, x1, y1. */
