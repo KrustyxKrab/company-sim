@@ -11,7 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, "../../..");
 
 async function connect() {
   const dir = mkdtempSync(path.join(tmpdir(), "mcp-pack-"));
-  cpSync(path.join(ROOT, "packs/container-terminal"), dir, { recursive: true });
+  cpSync(path.join(ROOT, "test/fixtures/container-terminal"), dir, { recursive: true });
   const server = createPackServer(dir, { noiseLibraries: [path.join(ROOT, "examples/noise")] });
   const client = new Client({ name: "test", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();

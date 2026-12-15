@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadPack, sampleUncertainty, summariseEnsemble, type FieldGrounding } from "../src/index.ts";
 
-const PACK = path.resolve(import.meta.dirname, "../../../packs/container-terminal");
+const PACK = path.resolve(import.meta.dirname, "../../../test/fixtures/container-terminal");
 const g = (confidence: FieldGrounding["confidence"], value: number): FieldGrounding => ({ value, confidence, score: 0.9, method: "stated", why: "t", evidence: [], claims: [] });
 
 describe("uncertainty sampling", () => {

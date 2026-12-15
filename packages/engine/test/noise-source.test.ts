@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { compileNoise, DEFAULT_DIALS, describeRuntimeNoise, loadNoiseLibrary, loadPack, NoiseSourceError, PackEditError, PackEditor, PersonSchema } from "../src/index.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const PACK = path.join(ROOT, "packs/container-terminal");
+const PACK = path.join(ROOT, "test/fixtures/container-terminal");
 const EXAMPLES = path.join(ROOT, "examples/noise");
 
 const problems = (src: unknown, lib = new Map()) => {

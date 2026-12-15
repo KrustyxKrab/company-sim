@@ -16,8 +16,8 @@ import {
 } from "../src/index.ts";
 
 const ROOT = path.resolve(__dirname, "../../..");
-const OUTREACH = path.join(ROOT, "scenarios/outreach-predictive-maintenance.yaml");
-const STRIKE = path.join(ROOT, "scenarios/news-warning-strike.yaml");
+const OUTREACH = path.join(ROOT, "test/fixtures/scenarios/outreach-predictive-maintenance.yaml");
+const STRIKE = path.join(ROOT, "test/fixtures/scenarios/news-warning-strike.yaml");
 
 async function runOffline(file: string, runtime: "inproc" | "worker", store = new MemoryEventStore(), worldId = "w") {
   const scenario = loadScenario(file);
@@ -92,7 +92,7 @@ describe("kernel end to end (offline)", () => {
 
 describe("tool gateway (security boundary)", () => {
   async function setup() {
-    const pack = await loadPack(path.join(ROOT, "packs/container-terminal"));
+    const pack = await loadPack(path.join(ROOT, "test/fixtures/container-terminal"));
     const org = new OrgGraph(pack);
     const state = replay("w", pack, []);
     const gw = new ToolGateway(pack, org, () => state, new LocalHashEmbedder(), "s");

@@ -4,7 +4,7 @@ import YAML from "yaml";
 import { describe, expect, it } from "vitest";
 import { describeCompany, describePerson, loadPack } from "../src/index.ts";
 
-const PACK = path.resolve(import.meta.dirname, "../../../packs/container-terminal");
+const PACK = path.resolve(import.meta.dirname, "../../../test/fixtures/container-terminal");
 
 describe("profile views", () => {
   it("walks every field from the data, labels known ones and keeps unknown keys", async () => {

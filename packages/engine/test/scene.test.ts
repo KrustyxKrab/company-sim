@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { deriveScene, kindOf, listPropKinds, loadPack, personalityCard, SceneSchema, validateScene, type CompanyPack } from "../src/index.ts";
 
-const PACK = path.resolve(__dirname, "../../../packs/container-terminal");
+const PACK = path.resolve(__dirname, "../../../test/fixtures/container-terminal");
 
 /** The terminal pack, re-dressed as another company: same people, other words. */
 function asCompany(pack: CompanyPack, over: { summary: string; topics: string[]; teams?: Record<string, string>; scene?: unknown }): CompanyPack {

@@ -156,7 +156,8 @@ async function main() {
   const [cmd, a, b] = positional;
   switch (cmd) {
     case "validate":
-      return validate(a ?? "packs/container-terminal");
+      if (!a) throw new Error("usage: sim validate <pack dir> (e.g. packs/<your-company>)");
+      return validate(a);
     case "noise":
       if (!a) throw new Error("usage: sim noise <source.yaml> [--pack dir] [--noise-lib dir]");
       return noise(a);

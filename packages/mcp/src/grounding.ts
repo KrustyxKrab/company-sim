@@ -172,6 +172,14 @@ export function registerGroundingTools(server: McpServer, ws: Workspace) {
     },
     async () =>
       guard(() => {
+        const target = ws.state().grounding_target ?? (ws.activeDir() ? path.basename(ws.activeDir()!) : undefined);
+        if (!target) {
+          return {
+            company: null,
+            next: [{ step: "set_grounding_policy", why: "No company yet. Ask the user which company to copy, outside_in or inside_out, and what they want to test." }],
+            playbook: "company-sim://playbook",
+          };
+        }
         const { id, ledger } = current();
         return { company: id, ...groundingStatus(ledger, editorFor(id)), playbook: "company-sim://playbook" };
       }),

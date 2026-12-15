@@ -31,8 +31,8 @@ const answerFor = (purpose: unknown, user: string) =>
 
 async function connect(opts: { sampling?: boolean } = {}) {
   const server = createSimServer({
-    pack: path.join(ROOT, "packs/container-terminal"),
-    scenariosDir: path.join(ROOT, "scenarios"),
+    pack: path.join(ROOT, "test/fixtures/container-terminal"),
+    scenariosDir: path.join(ROOT, "test/fixtures/scenarios"),
     runsDir: mkdtempSync(path.join(tmpdir(), "runs-")),
   });
   const client = new Client({ name: "test", version: "0" }, { capabilities: opts.sampling ? { sampling: {} } : {} });

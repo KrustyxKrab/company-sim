@@ -28,6 +28,7 @@ describe("grounding a real company over MCP", () => {
 
     expect((await client.readResource({ uri: "company-sim://playbook" })).contents[0]!.text).toMatch(/outside_in/);
     expect((await raw("add_evidence", { items: [{ kind: "web_page", title: "x" }] })).content[0]!.text).toMatch(/set_grounding_policy/);
+    expect((await call("ingest_status")).next[0].step).toBe("set_grounding_policy");
 
     await call("set_grounding_policy", { company_id: "nordhafen", mode: "outside_in", question: "Will they pilot predictive maintenance?" });
     let status = await call("ingest_status");

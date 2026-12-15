@@ -10,7 +10,7 @@ const base = () => `http://127.0.0.1:${srv.port}`;
 
 beforeAll(async () => {
   srv = await startServer({
-    scenario: { ...loadScenario(path.join(ROOT, "scenarios/outreach-predictive-maintenance.yaml")), inputs: [] },
+    scenario: { ...loadScenario(path.join(ROOT, "test/fixtures/scenarios/outreach-predictive-maintenance.yaml")), inputs: [] },
     port: 41000 + Math.floor(Math.random() * 1000),
     mode: "offline",
     runtime: "inproc",

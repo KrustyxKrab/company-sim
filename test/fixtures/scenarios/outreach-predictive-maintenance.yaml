@@ -1,6 +1,6 @@
 id: outreach-predictive-maintenance
 title: Cold outreach for a predictive-maintenance pilot
-pack: ../packs/container-terminal
+pack: ../container-terminal
 seed: 42
 start: { day: 0, hour: 8 }
 task: >

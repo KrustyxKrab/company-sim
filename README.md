@@ -39,13 +39,17 @@ Progress is saved in `.company-sim/state.json`, so the next session continues wh
 
 ```bash
 pnpm install
-pnpm sim validate packs/container-terminal
-pnpm sim run scenarios/outreach-predictive-maintenance.yaml          # live if a key is set, else offline
-pnpm sim run scenarios/news-warning-strike.yaml --offline --runtime inproc
-pnpm sim chat scenarios/outreach-predictive-maintenance.yaml cfo     # talk to one person (terminal)
-pnpm serve scenarios/outreach-predictive-maintenance.yaml            # Watch & Talk UI on http://localhost:4173
+pnpm sim validate packs/<your-company>
+pnpm sim run scenarios/<your-scenario>.yaml          # live if a key is set, else offline
+pnpm sim run scenarios/<your-scenario>.yaml --offline --runtime inproc
+pnpm sim chat scenarios/<your-scenario>.yaml <person-id>   # talk to one person (terminal)
+pnpm serve scenarios/<your-scenario>.yaml            # Watch & Talk UI on http://localhost:4173
 pnpm test
 ```
+
+The repo ships with no company: `packs/` and `scenarios/` start empty and fill up through the guided
+setup or the grounding playbook. To try the commands without your own company, point them at the
+test fixture: `pnpm sim run test/fixtures/scenarios/outreach-predictive-maintenance.yaml --offline`.
 
 Without an API key the simulator runs in **offline mode**: deterministic heuristics stand in for
 every model call, so the whole pipeline (routing, wakes, tools, report) runs for free. Offline
@@ -220,7 +224,7 @@ noise:
 
 ```bash
 pnpm sim noise examples/noise/skeptical-controller.yaml       # compile and show provenance
-pnpm sim validate packs/container-terminal --noise-lib examples/noise
+pnpm sim validate packs/<your-company> --noise-lib examples/noise
 ```
 
 Extra library folders go in a scenario as `noise_libraries: [../my-profiles]`, or `--noise-lib` on
@@ -274,7 +278,7 @@ client. A key is still an option.
 
 ```bash
 pnpm mcp                                   # workspace mode: setup_status creates or selects a company
-pnpm mcp --pack packs/container-terminal   # start with one company active
+pnpm mcp --pack packs/<your-company>   # start with one company active
 pnpm mcp --http                            # Streamable HTTP at /mcp on 0.0.0.0:$PORT (default 8787); needs SIM_MCP_TOKEN
 docker compose -f deploy/docker-compose.yml up -d   # same, with Postgres for durable event logs
 ```
@@ -341,13 +345,14 @@ packages/web     Vite + React, hairline line-art scene (iso/ vendored engine, sc
 packages/cli     sim validate | noise | run | chat | serve | worlds | init
 packages/mcp     MCP server: company editing, runs, model turns (sampling or client), events, reports, setup
 examples/noise             bring-your-own noise examples (Big Five + interview, 16Personalities)
-packs/container-terminal   11 people from ct-sim role data (fictional company)
-scenarios/                 outreach pilot, warning-strike news
+packs/                     your companies (empty until setup or grounding creates one)
+scenarios/                 your scenarios (empty until setup creates one)
+test/fixtures/             a fictional container terminal (11 people) and two scenarios, for tests only
 ```
 
 ## Status and next steps
 
-- Done: headless core, container-terminal pack, two scenarios, offline mode, Watch & Talk UI in the hairline style with generative scenes, 32 tests.
+- Done: headless core, a fictional container-terminal test fixture with two scenarios, offline mode, Watch & Talk UI in the hairline style with generative scenes, 32 tests.
 - Not yet verified: live model calls (needs an OpenCode Zen key), the Postgres store against a
   real database.
 - Next: Test mode (drag an input onto a person or team, run N forks, side-by-side outcomes);
