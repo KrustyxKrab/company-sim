@@ -4,6 +4,7 @@
 //   sim run [company|test.yaml] [--input <json>] [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]
 //   sim chat [company|test.yaml] <person-id> [--offline|--live] [--world id]
 //   sim serve [company|test.yaml] [--port 4173] [--speed 6]   (Watch & Talk UI)
+//   sim serve [company] --watch <world>   follow a world another process drives (read-only)
 //   sim worlds
 //   sim init                      how to connect your AI client to the MCP server
 
@@ -189,8 +190,10 @@ async function main() {
         mode: mode(),
         runtime: opt("runtime") as "inproc" | "worker" | undefined,
         staticDir,
+        watch: opt("watch"),
+        runsDir: path.resolve(".runs"),
       });
-      // Ctrl+C ends the run cleanly so it gets report.md and result.json.
+      // Ctrl+C ends the run cleanly so it gets report.md and result.json (a watched run is left as it is).
       let closing = false;
       for (const sig of ["SIGINT", "SIGTERM"] as const) {
         process.on(sig, () => {
@@ -210,7 +213,7 @@ async function main() {
     }
     default:
       console.log(
-        "usage (company = a folder or an id under packs/, default the selected one; test.yaml = a saved test):\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run [company|test.yaml] [--input '<json>'] [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat [company|test.yaml] <person-id> [--offline|--live]\n  sim serve [company|test.yaml] [--port 4173] [--speed 6] [--offline|--live]\n  sim worlds\n  sim init",
+        "usage (company = a folder or an id under packs/, default the selected one; test.yaml = a saved test):\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run [company|test.yaml] [--input '<json>'] [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat [company|test.yaml] <person-id> [--offline|--live]\n  sim serve [company|test.yaml] [--port 4173] [--speed 6] [--offline|--live]\n  sim serve [company] --watch <world>   (follow a world another process drives; read-only)\n  sim worlds\n  sim init",
       );
   }
 }

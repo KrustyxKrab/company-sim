@@ -6,7 +6,8 @@ const SPEEDS = [
   { v: 60, label: "Fast" },
 ];
 
-function status(c: { playing: boolean; idle: boolean; stopReason: string | null }): { text: string; tone: "" | "danger" } {
+function status(c: { playing: boolean; idle: boolean; stopReason: string | null }, watching: boolean): { text: string; tone: "" | "danger" } {
+  if (watching) return c.stopReason ? { text: `Run ended: ${c.stopReason}`, tone: "" } : { text: "Watching", tone: "" };
   if (c.stopReason) return { text: `Stopped: ${c.stopReason.replace(/^budget: /, "budget reached, ")}`, tone: "danger" };
   if (c.playing && c.idle) return { text: "Quiet", tone: "" };
   return { text: c.playing ? "Running" : "Paused", tone: "" };
@@ -37,7 +38,8 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
       </header>
     );
   }
-  const st = status(clock);
+  const watching = !!hello.watch;
+  const st = status(clock, watching);
   const running = clock.playing && !clock.stopReason;
   return (
     <header className="topbar">
@@ -45,29 +47,33 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
         <button className="company link" onClick={() => setState({ selected: COMPANY, focusEvent: null })} title="What the simulation knows about the company">
           {hello.company.name}
         </button>
-        <span className="scenario" title={testing ?? undefined}>{testing ? `Testing: ${testing}` : "Runs on its own. Optional: inject a message, email or news to test it"}</span>
+        <span className="scenario" title={testing ?? undefined}>{watching ? `Watching ${hello.watch!.world}: follows the run as it is written` : testing ? `Testing: ${testing}` : "Runs on its own. Optional: inject a message, email or news to test it"}</span>
       </div>
 
       <div className="transport" role="group" aria-label="Simulation">
-        <button
-          className="btn primary play"
-          onClick={() => api.control({ playing: !clock.playing })}
-          disabled={!!clock.stopReason}
-          aria-label={running ? "Pause" : "Play"}
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            {running ? <path d="M5 3.5v9M11 3.5v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <path d="M5 3.2v9.6L12.5 8Z" fill="currentColor" />}
-          </svg>
-          {running ? "Pause" : "Play"}
-        </button>
-        <div className="segmented" role="group" aria-label="Speed">
-          {SPEEDS.map((s) => (
-            <button key={s.v} aria-pressed={clock.speed === s.v} onClick={() => api.control({ speed: s.v })} title={`${s.v} simulated minutes per second`}>
-              {s.label}
+        {!watching && (
+          <>
+            <button
+              className="btn primary play"
+              onClick={() => api.control({ playing: !clock.playing })}
+              disabled={!!clock.stopReason}
+              aria-label={running ? "Pause" : "Play"}
+            >
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                {running ? <path d="M5 3.5v9M11 3.5v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <path d="M5 3.2v9.6L12.5 8Z" fill="currentColor" />}
+              </svg>
+              {running ? "Pause" : "Play"}
             </button>
-          ))}
-        </div>
-        <span className="divider" aria-hidden="true" />
+            <div className="segmented" role="group" aria-label="Speed">
+              {SPEEDS.map((s) => (
+                <button key={s.v} aria-pressed={clock.speed === s.v} onClick={() => api.control({ speed: s.v })} title={`${s.v} simulated minutes per second`}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <span className="divider" aria-hidden="true" />
+          </>
+        )}
         <div className="clock" aria-label="Simulated time">
           <span className="time">{timeOf(clock.now).slice(4)}</span>
           <span>{dayOf(clock.now)}</span>

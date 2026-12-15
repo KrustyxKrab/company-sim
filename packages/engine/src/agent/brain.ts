@@ -108,13 +108,32 @@ export async function runBrain(input: WakeInput, ports: BrainPorts): Promise<Bra
   return out;
 }
 
+/** Fixed phrases of the offline policy, in the company language (English unless it is German). */
+const OFFLINE_PHRASES = {
+  en: {
+    chat: (who: string, body: string) => `(${who}) I read your message: "${body}". I need more details on that.`,
+    fyi: (from: string, summary: string) => `FYI, this came in from ${from}: ${summary}. How do we want to handle it?`,
+    ack: "Thanks for your message. I'll check internally and get back to you.",
+  },
+  de: {
+    chat: (who: string, body: string) => `(${who}) Ich habe Ihre Nachricht gelesen: "${body}". Dazu brauche ich mehr Details.`,
+    fyi: (from: string, summary: string) => `Zur Info, eingegangen von ${from}: ${summary}. Wie sollen wir vorgehen?`,
+    ack: "Danke für Ihre Nachricht. Ich prüfe das intern und melde mich.",
+  },
+};
+
+export function offlinePhrases(language: string) {
+  return /^(de\b|de-|german|deutsch)/i.test(language.trim()) ? OFFLINE_PHRASES.de : OFFLINE_PHRASES.en;
+}
+
 /** Offline policy: a deterministic stand-in for the model so runs work without a key. */
 export function offlineTurn(input: WakeInput, person: Pick<Person, "id" | "name" | "reports_to" | "role">, step: number): Turn {
   if (step > 0) return { thought: "Done for now.", actions: [] };
+  const say = offlinePhrases(input.language);
   const actions: Turn["actions"] = [];
   for (const t of input.triggers) {
     if (t.type === "user.chat") {
-      actions.push({ tool: "communicate", to: ["user"], channel: "chat", body: `(${person.name}, ${person.role.title}) Ich habe Ihre Nachricht gelesen: "${t.body.slice(0, 120)}". Dazu brauche ich mehr Details.` });
+      actions.push({ tool: "communicate", to: ["user"], channel: "chat", body: say.chat(`${person.name}, ${person.role.title}`, t.body.slice(0, 120)) });
       continue;
     }
     if (t.type === "message.sent" || t.type === "input.injected" || t.type === "feed.item") {
@@ -125,13 +144,13 @@ export function offlineTurn(input: WakeInput, person: Pick<Person, "id" | "name"
           to: [person.reports_to],
           channel: "email",
           subject: `FYI: ${t.subject ?? t.summary.slice(0, 60)}`,
-          body: `Zur Info, eingegangen von ${t.fromName}: ${t.summary}. Wie sollen wir vorgehen?`,
+          body: say.fyi(t.fromName, t.summary),
         });
       } else if (t.from.startsWith("agent:")) {
         actions.push({ tool: "remember", bucket: "FACTS", text: `${t.fromName}: ${t.summary.slice(0, 200)}` });
       }
       if (external && t.channel !== "press") {
-        actions.push({ tool: "communicate", to: [t.fromName], channel: "email", subject: `Re: ${t.subject ?? ""}`.trim(), body: `Danke für Ihre Nachricht. Ich prüfe das intern und melde mich.` });
+        actions.push({ tool: "communicate", to: [t.fromName], channel: "email", subject: `Re: ${t.subject ?? ""}`.trim(), body: say.ack });
       }
     }
   }

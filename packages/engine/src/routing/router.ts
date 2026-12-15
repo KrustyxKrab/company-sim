@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import type { RoutingStageRecord, SimEvent } from "../events/types.ts";
-import { agentIdOf, EventTypes } from "../events/types.ts";
+import { EventTypes, senderOf } from "../events/types.ts";
 import type { ModelGateway } from "../models/gateway.ts";
 import type { Embedder } from "../models/types.ts";
 import type { OrgGraph } from "../pack/org.ts";
@@ -109,7 +109,7 @@ export class Router {
 
   /** Stage 1, rule filter: plain code, zero tokens. */
   ruleFilter(p: Person, e: SimEvent, d: EventDigest): { pass: boolean; direct: boolean; reason: string } {
-    const src = agentIdOf(e.source);
+    const src = senderOf(e);
     if (src === p.id) return { pass: false, direct: false, reason: "own event" };
     if (e.audience.includes(p.id)) return { pass: true, direct: true, reason: "addressed directly" };
     if (e.audience.length > 0) {
@@ -143,7 +143,7 @@ export class Router {
   async score(p: Person, e: SimEvent, d: EventDigest, s: WorldState): Promise<number> {
     const w = this.weights;
     const interest = await this.interestVector(p, s);
-    const src = agentIdOf(e.source);
+    const src = senderOf(e);
     const sem = d.vector.length && interest.length ? dot(d.vector, interest) : 0;
     const t = src ? tie(s, p.id, src) : 0;
     const auth = src ? this.org.authority(src) : e.source === "user" ? 0.5 : 0.3;
@@ -156,7 +156,7 @@ export class Router {
   async glance(p: Person, e: SimEvent, d: EventDigest, s: WorldState, direct: boolean, score: number, thr: number, ruleReason = "") {
     const ps = s.people.get(p.id);
     const focus = (ps?.memory ?? []).filter((m) => m.bucket === "PROGRESS" || m.bucket === "DECISIONS").slice(-2).map((m) => m.text);
-    const from = agentIdOf(e.source);
+    const from = senderOf(e);
     const fromName = from ? this.org.person(from)?.name ?? from : e.source;
     return this.gateway.complete({
       tier: "T1",
