@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { deriveScene, listPropKinds, loadPack, SceneSchema, validateScene, type CompanyPack } from "../src/index.ts";
+import { deriveScene, kindOf, listPropKinds, loadPack, personalityCard, SceneSchema, validateScene, type CompanyPack } from "../src/index.ts";
 
 const PACK = path.resolve(__dirname, "../../../packs/container-terminal");
 
@@ -68,5 +68,55 @@ describe("scene grammar", () => {
     const unknown = validateScene({ props: [{ kind: "rocket" }] });
     expect(!unknown.ok && unknown.errors[0]).toMatch(/unknown kind "rocket"/);
     expect(listPropKinds().map((k) => k.kind)).toContain("conveyor");
+  });
+});
+
+describe("personality card", () => {
+  it("shows each value with what it is grounded on, and the prompt lines the model reads", async () => {
+    const pack = await loadPack(PACK);
+    const cfo = pack.people.find((p) => p.id === "cfo")!;
+    const card = personalityCard(cfo);
+    expect(card.axes).toHaveLength(4);
+    expect(card.axes[0]!.kind).toBe("sampled"); // the terminal's MBTI was sampled with a seed
+    expect(card.grounding).toMatch(/Synthetic/);
+    expect(card.prompt).toContain(`## Personality (${card.type})`);
+    expect(card.effects.map((e) => e.where)).toEqual(["Prompt", "Attention", "Biases", "Slips", "Daily state"]);
+  });
+
+  it("reads an MBTI-only profile as MBTI only, with untouched traits at their defaults", async () => {
+    const pack = await loadPack(PACK);
+    const p = { ...pack.people[0]!, noise: { ...pack.people[0]!.noise, traits: { risk_appetite: 0.5, conscientiousness: 0.6, neuroticism: 0.4, curiosity: 0.5, agreeableness: 0.5 }, biases: {}, provenance: {} } };
+    const card = personalityCard(p);
+    expect(card.axes.every((a) => a.kind === "measured")).toBe(true);
+    expect(card.traits.every((t) => t.kind === "default")).toBe(true);
+    expect(card.grounding).toMatch(/^MBTI only/);
+  });
+
+  it("prefers the compiled grounding when the noise compiler wrote one", async () => {
+    const pack = await loadPack(PACK);
+    const base = pack.people[0]!;
+    const noise = {
+      ...base.noise,
+      grounding: {
+        basis: "real_data",
+        summary: "Interview with the controller, March",
+        fields: { "traits.curiosity": { value: 0.7, source: "interview", confidence: "medium", why: "asked about new tools", evidence: "Ich probiere gern Neues aus." } },
+      },
+    };
+    const card = personalityCard({ ...base, noise } as typeof base);
+    expect(card.grounding).toBe("Interview with the controller, March");
+    const cur = card.traits.find((t) => t.key === "traits.curiosity")!;
+    expect(cur).toMatchObject({ kind: "interview", confidence: "medium", evidence: "Ich probiere gern Neues aus." });
+    expect(card.evidence).toContainEqual({ field: "traits.curiosity", quote: "Ich probiere gern Neues aus." });
+  });
+});
+
+describe("grounding kinds", () => {
+  it("does not mistake a placeholder note for an interview", () => {
+    expect(kindOf("hand-written example phrases; replace with interview quotes")).toBe("given");
+    expect(kindOf("sampled (seed x) with role-informed priors; replace with real MBTI results")).toBe("sampled");
+    expect(kindOf("interview: controller, 2026-03")).toBe("interview");
+    expect(kindOf("Big Five (IPIP-50) openness")).toBe("measured");
+    expect(kindOf("MBTI identity -T (turbulent/assertive)")).toBe("derived");
   });
 });

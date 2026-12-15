@@ -34,6 +34,7 @@ export interface PersonInfo {
   voice: string[];
   approval_limit_eur: number;
   working_hours: { start: number; end: number };
+  personality: PersonalityCard;
 }
 
 export interface PersonLive {
@@ -97,4 +98,33 @@ export interface SceneSpec {
   props: PropSpec[];
   theme: { mode: "auto" | "light" | "dark"; accent: string };
   why: string[];
+}
+
+export type GroundingKind = "interview" | "measured" | "derived" | "given" | "sampled" | "default";
+
+export interface Grounded {
+  key: string;
+  label: string;
+  value: number;
+  kind: GroundingKind;
+  source: string;
+  confidence?: "high" | "medium" | "low";
+  evidence?: string;
+}
+
+/** Mirrors engine/src/noise/card.ts. */
+export interface PersonalityCard {
+  type: string;
+  archetype?: string;
+  grounding: string;
+  counts: Record<GroundingKind, number>;
+  axes: Array<Grounded & { lo: string; hi: string; reads: string }>;
+  traits: Grounded[];
+  biases: Grounded[];
+  slips: Grounded[];
+  voice: { lines: string[]; kind: GroundingKind; source: string };
+  private_goal?: { text: string; kind: GroundingKind; source: string };
+  evidence: Array<{ field: string; quote: string }>;
+  effects: Array<{ where: string; how: string }>;
+  prompt: string;
 }
