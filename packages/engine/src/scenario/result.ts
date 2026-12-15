@@ -10,6 +10,7 @@ import type { UncertaintyDraw } from "../grounding/uncertainty.ts";
 import type { MessagePayload, ModelCallRecord, RoutingDecidedPayload, RoutingStageRecord, SimEvent } from "../events/types.ts";
 import { agentIdOf, EventTypes } from "../events/types.ts";
 import type { CompanyPack, Person } from "../pack/schema.ts";
+import { OrgGraph } from "../pack/org.ts";
 import { truncate } from "../util/text.ts";
 import { fmtSim } from "../world/clock.ts";
 import { replay } from "../world/projections.ts";
@@ -40,6 +41,8 @@ export interface Concern {
   person: string;
   quote: string;
   event_id: string;
+  /** Where it was said: a message someone sent, a private thought, or a write that collided (state.conflict). */
+  basis: "message" | "thought" | "state_conflict";
 }
 
 export interface Signal {
@@ -69,6 +72,8 @@ export interface InputResult {
   at: string;
   kind: string;
   from: string;
+  /** The colleague the input was sent in as (from: "mara"), whose answers count as replies. */
+  sender_agent?: string;
   title?: string;
   to: string[];
   funnel: { addressed: number; rule_passed: number; scored_above: number; glanced: number; acted: number; noted: number; ignored: number };
@@ -105,17 +110,44 @@ export interface RunResult {
   usage: { by_purpose: Record<string, { calls: number; cost_usd: number; failed: number }>; by_agent: Record<string, { calls: number; cost_usd: number }> };
 }
 
-/** Concern lexicon (English and German). A match is a pointer to read, not a verdict. */
-const CONCERNS: Array<{ category: string; re: RegExp; suggestion: string }> = [
-  { category: "budget", re: /\b(budget|cost|costs|price|pricing|expensive|eur|€|kosten|preis|teuer|euro)\w*/i, suggestion: "state the price, the payback and whose budget it comes from" },
-  { category: "security_privacy", re: /\b(security|secure|privacy|gdpr|dsgvo|datenschutz|sicherheit|cloud)\w*/i, suggestion: "say where data lives and how it is secured (GDPR, hosting, access)" },
-  { category: "integration_it", re: /\b(integration|interface|api|it\b|tos|sap|schnittstelle|anbindung|system)\w*/i, suggestion: "spell out what IT has to do (ideally nothing) and which systems it touches" },
-  { category: "proof", re: /\b(reference|references|case stud|proof|pilot|referenz|nachweis|beleg)\w*/i, suggestion: "add a named reference or hard numbers from a comparable customer" },
-  { category: "timing", re: /\b(later|not now|next year|busy|priority|später|nächstes jahr|keine zeit|priorität)\w*/i, suggestion: "tie it to something urgent for them now, or ask for a later date explicitly" },
-  { category: "approval", re: /\b(approv|sign[- ]off|decide|board|freigabe|genehmig|entscheid)\w*/i, suggestion: "name who decides and make the first step small enough for one person to approve" },
+/**
+ * Concern lexicon (English and German). `re` is matched case-insensitively,
+ * `acronyms` case-sensitively (so "it" is not "IT"). A match is a pointer to
+ * read, not a verdict, and only counts in a sentence that objects, asks or
+ * asks for something (see concernsIn).
+ */
+const CONCERNS: Array<{ category: string; re: RegExp; acronyms?: RegExp; suggestion: string }> = [
+  { category: "budget", re: /\b(budget|costs?|price|pricing|expensive|afford|kosten|preis|teuer|euro)\w*|€|\bEUR\b/i, suggestion: "state the price, the payback and whose budget it comes from" },
+  { category: "security_privacy", re: /\b(security|secure|privacy|gdpr|dsgvo|datenschutz|sicherheit)\w*/i, acronyms: /\b(GDPR|DSGVO)\b/, suggestion: "say where data lives and how it is secured (GDPR, hosting, access)" },
+  { category: "integration_it", re: /\b(integration|integrate|interface|schnittstelle|anbindung)\w*/i, acronyms: /\b(IT|API|APIs|SAP|TOS|ERP|CRM)\b/, suggestion: "spell out what IT has to do (ideally nothing) and which systems it touches" },
+  { category: "proof", re: /\b(references?|case stud|proof|pilot|referenz|nachweis|beleg)\w*/i, suggestion: "add a named reference or hard numbers from a comparable customer" },
+  { category: "timing", re: /\b(later|not now|next year|no time|too busy|bad timing|später|nächstes jahr|keine zeit)\w*/i, suggestion: "tie it to something urgent for them now, or ask for a later date explicitly" },
+  { category: "approval", re: /\b(approv|sign[- ]off|board|freigabe|genehmig)\w*|\bwho decides\b|\bwer entscheidet\b/i, suggestion: "name who decides and make the first step small enough for one person to approve" },
   { category: "risk", re: /\b(risk|risky|failure|downtime|safety|risiko|ausfall|sicherheitsrisiko)\w*/i, suggestion: "address the operational risk: fallback, trial scope, exit" },
-  { category: "competition", re: /\b(competitor|alternative|already have|vendor|wettbewerb|anbieter|haben schon)\w*/i, suggestion: "say why this beats what they already use" },
+  { category: "competition", re: /\b(competitor|alternative|already have|already use|vendor|wettbewerb|anbieter|haben schon)\w*/i, suggestion: "say why this beats what they already use" },
 ];
+
+/** A sentence that objects, doubts, asks or asks for something. Plain statements are not concerns. */
+const OBJECTION = /\?|\b(but|however|worried|worry|concern|concerned|not sure|unsure|unclear|doubt|skeptic|hesitant|too (expensive|much|early|late|risky)|can't|cannot|won't|wouldn't|problem|issue|blocker|before we|only if|unless|please send|send us|show us|need to see|need|aber|jedoch|bedenken|sorge|unklar|skeptisch|zweifel|nicht sicher|zu teuer|erst wenn|nur wenn|bitte|brauche|brauchen)\b/i;
+/** A match right after one of these is not a concern ("nothing to decide", "no budget issue"). */
+const NEGATION = /\b(no|not|nothing|without|never|kein\w*|nicht|nichts|ohne)\W+(\w+\W+){0,2}$/i;
+
+/** The concerns in one person's text: per sentence, per category, the sentence as the quote. */
+export function concernsIn(text: string): Array<{ category: string; quote: string }> {
+  const out: Array<{ category: string; quote: string }> = [];
+  const sentences = text.split(/(?<=[.!?\n])\s+/).map((x) => x.trim()).filter(Boolean);
+  for (const sentence of sentences) {
+    if (!OBJECTION.test(sentence)) continue;
+    for (const c of CONCERNS) {
+      const m = c.re.exec(sentence) ?? c.acronyms?.exec(sentence);
+      if (!m) continue;
+      if (NEGATION.test(sentence.slice(0, m.index))) continue;
+      if (out.some((x) => x.category === c.category)) continue;
+      out.push({ category: c.category, quote: truncate(sentence, 200) });
+    }
+  }
+  return out;
+}
 
 const POSITIVE = /\b(interest|interested|happy to|let's|call|meeting|termin|gern|gerne|interessant|treffen|vorstellen|ja,)\w*/i;
 
@@ -147,6 +179,7 @@ export function buildResult(o: { world: string; events: SimEvent[]; pack: Compan
     return id ? people.get(id)?.name ?? id : actor.replace(/^external:/, "");
   };
   const byId = new Map(events.map((e) => [e.id, e]));
+  const org = new OrgGraph(pack);
   const started = events.find((e) => e.type === EventTypes.worldStarted);
   const ended = [...events].reverse().find((e) => e.type === EventTypes.runEnded);
   const calls = events.filter((e) => e.type === EventTypes.modelUsage).flatMap((e) => payloadOf<{ calls: ModelCallRecord[] }>(e).calls);
@@ -166,7 +199,11 @@ export function buildResult(o: { world: string; events: SimEvent[]; pack: Compan
   const inputEvents = events.filter((e) => e.type === EventTypes.inputInjected || e.type === EventTypes.userChat);
   const inputs: InputResult[] = inputEvents.map((inp) => {
     const ip = inp.payload as Record<string, unknown>;
-    const from = String(ip.external_sender ?? (inp.type === EventTypes.userChat ? "user" : "user"));
+    const external = String(ip.external_sender ?? "user");
+    // Sent in under a colleague's name: answers to that colleague are the replies. Older logs
+    // have no sender_agent, so resolve the name against the pack the same way the kernel does.
+    const senderAgent = typeof ip.sender_agent === "string" ? ip.sender_agent : external !== "user" ? org.resolve(external) ?? undefined : undefined;
+    const from = senderAgent ? people.get(senderAgent)?.name ?? senderAgent : external;
     const chain = events.filter((e) => e.id !== inp.id && (e.correlation_id === inp.id || rootOf(e) === inp.id));
     const routings = events.filter((e) => e.type === EventTypes.routingDecided && payloadOf<RoutingDecidedPayload>(e).event_id === inp.id);
     const stagesFor = (pid: string) => routings.flatMap((r) => payloadOf<RoutingDecidedPayload>(r).stages.filter((s) => s.agent === pid).map((s) => ({ s, ev: r.id })));
@@ -203,24 +240,32 @@ export function buildResult(o: { world: string; events: SimEvent[]; pack: Compan
       const m = payloadOf<MessagePayload>(e);
       return { event_id: e.id, from: nameOf(e.source), at: fmtSim(e.ts_sim), subject: m.subject, body: m.body, to: m.to };
     };
-    const replies = messages.filter((e) => payloadOf<MessagePayload>(e).to.some((t) => t.startsWith("external:"))).map((e) => {
+    const isReply = (e: SimEvent) =>
+      payloadOf<MessagePayload>(e).to.some((t) => t.startsWith("external:")) || (!!senderAgent && e.source !== `agent:${senderAgent}` && payloadOf<MessagePayload>(e).to.includes(senderAgent));
+    const replies = messages.filter(isReply).map((e) => {
       const { to: _to, ...r } = msg(e);
       return r;
     });
-    const internal = messages.filter((e) => !payloadOf<MessagePayload>(e).to.some((t) => t.startsWith("external:"))).map((e) => ({ ...msg(e), to: payloadOf<MessagePayload>(e).to.map((t) => nameOf(`agent:${t}`)) }));
+    const internal = messages.filter((e) => !isReply(e)).map((e) => ({ ...msg(e), to: payloadOf<MessagePayload>(e).to.map((t) => nameOf(`agent:${t}`)) }));
 
+    // Concerns: what people other than the sender said in reply to or about this input (its causal chain),
+    // sentence by sentence, plus writes that collided with someone else's.
     const concerns: Concern[] = [];
     const inputText = `${ip.title ?? ""} ${ip.body ?? ""}`;
     for (const e of chain) {
-      const raw = e.type === EventTypes.messageSent ? payloadOf<MessagePayload>(e).body : e.type === EventTypes.agentThought ? String(payloadOf<{ thought?: string }>(e).thought ?? "") : "";
+      if (senderAgent && e.source === `agent:${senderAgent}`) continue;
+      if (e.type === EventTypes.stateConflict) {
+        const c = e.payload as { path?: string; by?: string | null };
+        const by = c.by ? ` by ${nameOf(c.by.startsWith("agent:") ? c.by : `agent:${c.by}`)}` : "";
+        concerns.push({ category: "conflict", person: nameOf(e.source), quote: `${c.path ?? "a value"} was changed${by} before their write landed`, event_id: e.id, basis: "state_conflict" });
+        continue;
+      }
+      const basis = e.type === EventTypes.messageSent ? "message" : e.type === EventTypes.agentThought ? "thought" : null;
+      if (!basis) continue;
+      const raw = basis === "message" ? payloadOf<MessagePayload>(e).body : String(payloadOf<{ thought?: string }>(e).thought ?? "");
       const text = raw && ownWords(raw, inputText);
       if (!text) continue;
-      for (const c of CONCERNS) {
-        const m = c.re.exec(text);
-        if (!m) continue;
-        const i = Math.max(0, m.index - 80);
-        concerns.push({ category: c.category, person: nameOf(e.source), quote: truncate(text.slice(i, m.index + 120).trim(), 200), event_id: e.id });
-      }
+      for (const c of concernsIn(text)) concerns.push({ ...c, person: nameOf(e.source), event_id: e.id, basis });
     }
 
     const rejected = woke.flatMap((w) =>
@@ -240,6 +285,7 @@ export function buildResult(o: { world: string; events: SimEvent[]; pack: Compan
       at: fmtSim(inp.ts_sim),
       kind: String(ip.kind ?? (inp.type === EventTypes.userChat ? "chat" : "input")),
       from,
+      ...(senderAgent ? { sender_agent: senderAgent } : {}),
       title: ip.title as string | undefined,
       to: inp.audience,
       funnel: {
@@ -370,8 +416,9 @@ function deriveSignals(
       const key = `${c.category}|${c.person}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const def = CONCERNS.find((x) => x.category === c.category)!;
-      out.push({ kind: "concern", severity: "medium", person: c.person, message: `${c.person} raised ${c.category.replace("_", "/")}: "${c.quote}"`, suggestion: `Pre-empt it: ${def.suggestion}.`, evidence: [c.event_id] });
+      const suggestion = CONCERNS.find((x) => x.category === c.category)?.suggestion ?? "say who owns the shared value and in which order changes land";
+      const how = c.basis === "thought" ? "thought" : c.basis === "state_conflict" ? "ran into" : "raised";
+      out.push({ kind: "concern", severity: "medium", person: c.person, message: `${c.person} ${how} ${c.category.replace("_", "/")}: "${c.quote}"`, suggestion: `Pre-empt it: ${suggestion}.`, evidence: [c.event_id] });
     }
     for (const r of inp.rejected_actions) {
       out.push({ kind: "rejected_action", severity: "high", person: r.person, message: `${r.person} tried ${r.tool} but it was rejected: ${r.detail ?? "not allowed"}.`, suggestion: "Make the ask fit what this person may decide alone (approval limit, scope), or name who approves.", evidence: [r.event_id] });

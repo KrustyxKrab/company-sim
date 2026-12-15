@@ -107,6 +107,18 @@ export const agentActor = (id: string): Actor => `agent:${id}`;
 export const agentIdOf = (actor: Actor): string | null =>
   actor.startsWith("agent:") ? actor.slice("agent:".length) : null;
 
+/**
+ * The person behind an event: its agent source, or for an input sent in from
+ * outside under a colleague's name (e.g. from "mara"), the person it resolved
+ * to when it was injected (payload.sender_agent).
+ */
+export const senderOf = (e: Pick<SimEvent, "source" | "payload">): string | null => {
+  const id = agentIdOf(e.source);
+  if (id) return id;
+  const s = (e.payload as { sender_agent?: unknown } | undefined)?.sender_agent;
+  return typeof s === "string" && s ? s : null;
+};
+
 // ---- Payloads of the core event types -------------------------------------
 
 export interface MessagePayload {

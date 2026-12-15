@@ -179,6 +179,9 @@ export class WorldKernel {
 
   private injectInput(inp: ScenarioInput, at: number, origin: "scenario" | "you" = "scenario"): NewEvent {
     const kind = inp.kind;
+    // Sent in under a colleague's name ("mara"): keep the name as written, and record who it is,
+    // so people answer that colleague and the result counts those answers as replies.
+    const sender_agent = inp.from ? this.org.resolve(inp.from) ?? undefined : undefined;
     return {
       type: EventTypes.inputInjected,
       ts_sim: at,
@@ -186,7 +189,7 @@ export class WorldKernel {
       channel: inp.channel,
       audience: inp.to,
       topics: inp.topics,
-      payload: { kind, title: inp.title, body: inp.body, patches: inp.patches, external_sender: inp.from ?? "user", origin },
+      payload: { kind, title: inp.title, body: inp.body, patches: inp.patches, external_sender: inp.from ?? "user", ...(sender_agent ? { sender_agent } : {}), origin },
     };
   }
 

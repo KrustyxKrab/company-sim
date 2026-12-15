@@ -4,7 +4,7 @@
 //   compacted session | digest | new triggers.
 
 import type { MessagePayload, SimEvent } from "../events/types.ts";
-import { agentIdOf, EventTypes } from "../events/types.ts";
+import { EventTypes, senderOf } from "../events/types.ts";
 import type { Embedder } from "../models/types.ts";
 import type { OrgGraph } from "../pack/org.ts";
 import type { CompanyPack, Person } from "../pack/schema.ts";
@@ -47,14 +47,15 @@ export function coreBlock(pack: CompanyPack, org: OrgGraph, p: Person): string {
 }
 
 export function triggerView(e: SimEvent, org: OrgGraph, d?: EventDigest): TriggerView {
-  const id = agentIdOf(e.source);
+  // A colleague's message sent in from outside (from: "mara") reads as coming from that colleague.
+  const id = senderOf(e);
   const msg = e.type === EventTypes.messageSent ? (e.payload as unknown as MessagePayload) : undefined;
   const ext = (e.payload as { external_sender?: string }).external_sender;
   const fromName = id ? org.person(id)?.name ?? id : ext ?? (e.source === "user" ? "user" : e.source);
   return {
     id: e.id,
     type: e.type,
-    from: id ? e.source : ext ? `external:${ext}` : e.source,
+    from: id ? `agent:${id}` : ext ? `external:${ext}` : e.source,
     fromName,
     channel: e.channel,
     subject: msg?.subject ?? (e.payload as { title?: string }).title,
@@ -158,8 +159,16 @@ export async function buildWakeInput(
       session,
       digest,
       triggers: views,
-      language: pack.company.language === "de" ? "German" : pack.company.language,
+      language: languageName(pack.company.language),
       maxSteps,
     },
   };
+}
+
+const LANGUAGES: Record<string, string> = { en: "English", de: "German", fr: "French", es: "Spanish", it: "Italian", nl: "Dutch", pl: "Polish", pt: "Portuguese" };
+
+/** The company language as a name the model and the offline phrases understand ("en" -> "English"). */
+export function languageName(code: string | undefined): string {
+  const c = (code ?? "en").trim();
+  return LANGUAGES[c.toLowerCase().slice(0, 2)] && c.length <= 5 ? LANGUAGES[c.toLowerCase().slice(0, 2)]! : c || "English";
 }
