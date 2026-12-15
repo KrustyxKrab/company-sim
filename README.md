@@ -11,15 +11,18 @@ next, on top of the same event log.
 
 ## Quick start: out of the box
 
+Needs Node 22+. Then:
+
 ```bash
 git clone https://github.com/KrustyxKrab/company-sim && cd company-sim
-pnpm onboard          # installs, then shows how to connect your AI client
+claude                # or open the folder in any MCP client
 ```
 
-Open the folder in Claude Code (the repo's `.mcp.json` registers the `company-sim` MCP server), or add
-the server to any MCP client with the snippet `pnpm sim init` prints. Then say *"Set up the company
-simulator for my company"* or use the server's `setup` prompt. The guided setup (`setup_status`)
-walks through:
+That's it: the repo's `.mcp.json` starts the `company-sim` MCP server through `scripts/mcp.mjs`,
+which installs dependencies on first start (one time, via corepack's pnpm). Approve the server when
+your client asks, then say *"Set up the company simulator for my company"* or use the server's
+`setup` prompt. For other clients, `pnpm onboard` (or `node scripts/mcp.mjs` as the server
+command) prints the config to paste. The guided setup (`setup_status`) walks through:
 
 1. **Company**: name, mission, culture, teams, key numbers, topics (`create_company`)
 2. **People**: roles, approval limits, reporting lines, personalities, ideally from real MBTI,
@@ -61,10 +64,29 @@ shell). The default provider is [OpenCode Zen](https://opencode.ai/docs/zen) pay
 
 Agents only name a tier; the mapping lives in `packages/engine/src/models/config.ts`.
 
-Each run writes its append-only event log to `.runs/<world>.events.jsonl` and a report to
-`.runs/<world>/report.md` (outcome checks with evidence event ids, routing funnel, cost,
-conversation trail, why people did not react, Change Receipt). Set `DATABASE_URL` to use Postgres
-as the event store instead.
+### The event log is the single source of truth
+
+Every run writes one append-only event log, `.runs/<world>.events.jsonl` (or Postgres with
+`DATABASE_URL`). Everything that happens is in it, and every result is derived from it:
+
+| What | Event |
+|---|---|
+| inputs you inject, chat messages | `input.injected`, `user.chat` |
+| routing per person: rule, score, glance (with the model's own decision, urgency and any slip that changed it), digest | `routing.decided` |
+| each wake: trigger, reason, the actions taken and the ones refused (approval limits), today's mood, active biases, a forget slip | `agent.woke`, `agent.blocked` |
+| messages, state changes, thoughts, digests read, ignores, each person's daily mood and energy | `message.sent`, `state.patched`, `agent.thought`, `agent.digest_read`, `agent.ignored`, `people.daily_state` |
+| every model call: purpose, tier, person, backend, model, tokens, cost, retries, failures | `model.usage` |
+| why and how the run ended, funnel, model meter | `run.ended` |
+
+At the end of a run two files are written next to it: `.runs/<world>/report.md` for people and
+`.runs/<world>/result.json` for agents (`get_result` over MCP). The result (`company-sim.result/v1`)
+is built only from the log. For each input it has the reach funnel, each person's outcome
+(acted, noted, ignored, below threshold, not reached) with the reason, replies, internal forwards,
+concerns raised in people's own words and refused actions. Its `signals` say what to change next,
+for example "Aylin Demir never saw it, address them or name what they own", each with a
+suggestion and the event ids it rests on. `run.evidence_quality` says whether a model made the
+decisions or only offline heuristics did. To iterate on an outreach, run a revised variant and call
+`compare_runs`.
 
 ## How it works
 
@@ -214,9 +236,16 @@ client. A key is still an option.
 ```bash
 pnpm mcp                                   # workspace mode: setup_status creates or selects a company
 pnpm mcp --pack packs/container-terminal   # start with one company active
-pnpm mcp --http 0.0.0.0:8787               # Streamable HTTP at /mcp for hosted use (needs SIM_MCP_TOKEN)
+pnpm mcp --http                            # Streamable HTTP at /mcp on 0.0.0.0:$PORT (default 8787); needs SIM_MCP_TOKEN
 docker compose -f deploy/docker-compose.yml up -d   # same, with Postgres for durable event logs
 ```
+
+**Hosted configuration** is two values: `SIM_MCP_TOKEN` (required) and optionally a provider key;
+`DATABASE_URL` switches run logs to Postgres (the compose file sets it). Sessions share one
+workspace and run list, so a client that reconnects finds its runs again. Clients that send headers
+(Claude Code: `claude mcp add --transport http company-sim https://<host>/mcp --header "Authorization: Bearer <token>"`,
+Cursor, VS Code, SDKs) work today. Claude's web and mobile apps connect custom connectors with OAuth
+or no auth (a fixed header is a limited beta), and this server has no OAuth sign-in yet.
 
 **Where model calls go** (`models` on `start_run` / `chat_employee`):
 

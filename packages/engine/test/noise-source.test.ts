@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import YAML from "yaml";
 import { describe, expect, it } from "vitest";
-import { compileNoise, loadNoiseLibrary, loadPack, NoiseSourceError, PackEditError, PackEditor, PersonSchema } from "../src/index.ts";
+import { compileNoise, DEFAULT_DIALS, describeRuntimeNoise, loadNoiseLibrary, loadPack, NoiseSourceError, PackEditError, PackEditor, PersonSchema } from "../src/index.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const PACK = path.join(ROOT, "packs/container-terminal");
@@ -30,7 +30,11 @@ describe("bring-your-own noise", () => {
     const pack = await loadPack(PACK);
     for (const f of readdirSync(path.join(PACK, "people"))) {
       const direct = PersonSchema.parse(YAML.parse(readFileSync(path.join(PACK, "people", f), "utf8")));
-      expect(pack.people.find((p) => p.id === direct.id)).toEqual(direct);
+      const { grounding, ...noise } = pack.people.find((p) => p.id === direct.id)!.noise;
+      expect({ ...direct, noise }).toEqual(direct);
+      // Generated profiles say so.
+      expect(grounding?.basis).toBe(direct.id === "md" ? "hand_written" : "sampled");
+      if (direct.id !== "md") expect(grounding?.fields["traits.curiosity"]).toMatchObject({ source: "sampled", confidence: "low" });
     }
   });
 
@@ -39,6 +43,50 @@ describe("bring-your-own noise", () => {
     expect(p.mbti).toEqual({ introversion: 0.75, intuition: 0.75, feeling: 0.75, perceiving: 0.25 });
     expect(p.traits.neuroticism).toBeGreaterThan(0.5);
     expect(p.provenance.mbti).toMatch(/INFJ-T/);
+  });
+
+  it("builds a complete, transparent profile from an MBTI type alone", () => {
+    const p = compileNoise({ mbti: "ENTP" });
+    // N and P raise curiosity, risk appetite and delays; J would lower them.
+    expect(p.traits.curiosity).toBeGreaterThan(0.6);
+    expect(p.traits.conscientiousness).toBeLessThan(0.6);
+    expect(p.traits.risk_appetite).toBeGreaterThan(0.55);
+    expect(p.slips.delay).toBeGreaterThan(0.2);
+    expect(p.biases.status_quo).toBeLessThan(0.35);
+    const j = compileNoise({ mbti: "ISTJ" });
+    expect(j.traits.conscientiousness).toBeGreaterThan(p.traits.conscientiousness);
+    expect(j.biases.status_quo).toBeGreaterThan(p.biases.status_quo!);
+
+    const g = p.grounding!;
+    expect(g.basis).toBe("mbti_only");
+    expect(g.sources).toEqual([{ kind: "mbti", label: expect.stringMatching(/ENTP/) }]);
+    expect(g.fields["mbti.intuition"]).toMatchObject({ value: 0.75, source: "mbti", confidence: "medium" });
+    expect(g.fields["traits.curiosity"]).toMatchObject({ source: "mbti", confidence: "low", why: expect.stringMatching(/openness/) });
+    expect(g.fields["traits.neuroticism"]).toMatchObject({ source: "default", value: 0.4 });
+    expect(g.summary).toMatch(/^ENTP, mbti only/);
+  });
+
+  it("records where every value comes from, with evidence", () => {
+    const p = compileNoise({
+      mbti: { introversion: 70, intuition: 40, feeling: 50, perceiving: 20, range: [0, 100], source: "MBTI Step II" },
+      big_five: { openness: 0.3, conscientiousness: 0.8, extraversion: 0.3, agreeableness: 0.5, neuroticism: 0.6 },
+      interview: { source: "int-3", traits: { risk_appetite: 0.1 }, evidence: { "traits.risk_appetite": "Never sign on Fridays." } },
+      traits: { agreeableness: 0.7 },
+    });
+    const f = p.grounding!.fields;
+    expect(f["mbti.introversion"]).toMatchObject({ source: "mbti", confidence: "high" });
+    expect(f["traits.curiosity"]).toMatchObject({ source: "big_five", value: 0.3 });
+    expect(f["traits.risk_appetite"]).toMatchObject({ source: "interview", evidence: "Never sign on Fridays." });
+    expect(f["traits.agreeableness"]).toMatchObject({ source: "given", value: 0.7 });
+    expect(f["slips.delay"]?.source).toBe("mbti");
+    expect(p.grounding!.basis).toBe("mixed");
+    expect(p.grounding!.sources.map((s) => s.kind)).toEqual(["mbti", "big_five", "interview", "given"]);
+  });
+
+  it("describes the per-run noise layers and their seeds", () => {
+    const layers = describeRuntimeNoise("acme:42", { ...DEFAULT_DIALS, humanness: 0.5, slips: 0 });
+    expect(layers.find((l) => l.layer === "daily")).toMatchObject({ strength: 0.5, seeded_by: expect.stringMatching(/acme:42.*daily/) });
+    expect(layers.find((l) => l.layer === "slips")?.strength).toBe(0);
   });
 
   it("normalises test percentages and Likert ranges", () => {

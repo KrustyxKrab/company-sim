@@ -73,6 +73,8 @@ export interface EmployeeSummary {
   team: string;
   reports_to: string | null;
   mbti: string;
+  /** What the personality is grounded on (real_data, mbti_only, mixed, sampled, hand_written). */
+  personality: string;
   tier: Person["tier"];
   file: string;
 }
@@ -190,6 +192,7 @@ export class PackEditor {
         team: String(raw.team ?? ""),
         reports_to: (raw.reports_to as string | null | undefined) ?? null,
         mbti: person ? mbtiType(person.noise.mbti) : "invalid",
+        personality: person?.noise.grounding?.basis ?? "invalid",
         tier: person?.tier ?? (raw.tier as Person["tier"]) ?? "T2",
         file: path.relative(this.dir, p.file),
       };

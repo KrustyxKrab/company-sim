@@ -11,7 +11,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { NewCompanySchema, NoiseSourceSchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
+import { compareResults, NewCompanySchema, PackEditError, PersonFileSchema, ScenarioInputSchema, ScenarioSchema, TeamSchema, TierSchema } from "@company-sim/engine";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
@@ -40,6 +40,11 @@ export interface ServerOptions extends WorkspaceOptions {
   turnTimeoutMs?: number;
 }
 
+/** The full noise schema is in create_employee's input; repeating it here would triple the tool list's size. */
+const NoiseArg = z
+  .record(z.unknown())
+  .describe("A noise source, same fields as create_employee's `noise` (mbti, big_five, hexaco, interview, profile, traits, biases, slips, voice, private_goal). Validated on the server.");
+
 const NOISE_HELP =
   "`noise` is any noise source: a full profile (mbti as four 0..1 preference strengths, traits, biases, slips, voice), " +
   "or real personality data that is compiled into one: `mbti` as a letter type (\"INTJ\", \"ENFP-T\") or test percentages with `range: [0, 100]`, " +
@@ -50,10 +55,9 @@ const NOISE_HELP =
  * The company simulator as one MCP server. Works with no company yet: the
  * guided setup (setup_status, the `setup` prompt) creates and selects one.
  */
-export function createSimServer(opts: ServerOptions = {}): McpServer {
-  const ws = new Workspace(opts);
+export function createSimServer(opts: ServerOptions = {}, shared?: Shared): McpServer {
+  const { ws, runs } = shared ?? createShared(opts);
   const server = new McpServer({ name: "company-sim", version: "0.3.0" }, { instructions: GUIDE.instructions });
-  const runs = new RunManager(server.server, { runsDir: ws.runsDir, noiseLibraries: ws.noiseLibraries, turnTimeoutMs: opts.turnTimeoutMs });
   registerCompanyTools(server, ws);
   registerSimTools(server, runs, ws.scenariosDir);
   registerSetupTools(server, ws, runs);
@@ -158,7 +162,7 @@ export function createSimServer(opts: ServerOptions = {}): McpServer {
     {
       title: "Preview noise",
       description: "Compile a noise source without saving it and return the resulting profile with provenance. " + NOISE_HELP,
-      inputSchema: { noise: NoiseSourceSchema },
+      inputSchema: { noise: NoiseArg },
       annotations: { readOnlyHint: true },
     },
     async ({ noise }) => guard(() => ws.editor().previewNoise(noise)),
@@ -169,7 +173,7 @@ export function createSimServer(opts: ServerOptions = {}): McpServer {
     {
       title: "Save noise profile",
       description: "Save a noise source as noise/<id>.yaml in the pack, e.g. from a personality test or interview, so employees can reuse it. " + NOISE_HELP,
-      inputSchema: { id: z.string(), noise: NoiseSourceSchema, overwrite: z.boolean().default(false) },
+      inputSchema: { id: z.string(), noise: NoiseArg, overwrite: z.boolean().default(false) },
     },
     async ({ id, noise, overwrite }) => guard(() => ({ saved: `noise/${id}.yaml`, profile: ws.editor().saveNoiseProfile(id, noise, { overwrite }) })),
   );
@@ -186,6 +190,16 @@ export function createSimServer(opts: ServerOptions = {}): McpServer {
   );
 
   return server;
+}
+
+/** Workspace and runs that several MCP sessions (HTTP) share. */
+export interface Shared {
+  ws: Workspace;
+  runs: RunManager;
+}
+export function createShared(opts: ServerOptions = {}): Shared {
+  const ws = new Workspace(opts);
+  return { ws, runs: new RunManager({ runsDir: ws.runsDir, noiseLibraries: ws.noiseLibraries, turnTimeoutMs: opts.turnTimeoutMs }) };
 }
 
 /** Server with one pack active from the start (as before the workspace existed). */
@@ -307,7 +321,7 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
     },
     async (a) =>
       guard(async () => {
-        const run = await runs.start({
+        const run = await runs.start(server.server, {
           scenarioFile: resolveScenario(a.scenario),
           kind: "run",
           models: a.models,
@@ -400,7 +414,7 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
         let world = a.world;
         if (!world) {
           if (!a.scenario) throw new Error("give world or scenario");
-          world = (await runs.start({ scenarioFile: resolveScenario(a.scenario), kind: "chat", models: a.models })).info.world;
+          world = (await runs.start(server.server, { scenarioFile: resolveScenario(a.scenario), kind: "chat", models: a.models })).info.world;
         }
         const res = await runs.chat(world, a.person, a.text, a.wait_seconds * 1000);
         return { world, ...res, pending_turns: runs.turns.pending(world).length };
@@ -451,6 +465,49 @@ function registerSimTools(server: McpServer, runs: RunManager, scenariosDir: str
       guard(async () => {
         const { markdown, checks } = await runs.get(world).sim.report();
         return { status: runs.info(world).status, checks, markdown };
+      }),
+  );
+
+  server.registerTool(
+    "get_result",
+    {
+      title: "Get result",
+      description:
+        "Machine-readable result of a world, built only from its event log, for agents that iterate on an input. Per input: reach funnel, " +
+        "per-person outcome (acted, noted, ignored, below_threshold, not_reached) with reasons, replies, internal messages, concerns raised, " +
+        "rejected actions; checks; and `signals`: what to change next, each with a suggestion and the event ids it rests on (read them with read_events). " +
+        "Works on open and closed worlds. Check run.evidence_quality: heuristics_only means no model decided anything.",
+      inputSchema: {
+        world: z.string(),
+        scenario: z.string().optional().describe("Only for a closed world without result.json: rebuild from the log with this scenario's company"),
+        include: z.array(z.enum(["checks", "inputs", "signals", "usage"])).optional().describe("Sections to return; default all"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const { status, result } = await runs.result(a.world, a.scenario ? resolveScenario(a.scenario) : undefined);
+        if (!a.include) return { status, ...result };
+        const { checks, inputs, signals, usage, ...head } = result;
+        const parts = { checks, inputs, signals, usage };
+        return { status, ...head, ...Object.fromEntries(a.include.map((k) => [k, parts[k]])) };
+      }),
+  );
+
+  server.registerTool(
+    "compare_runs",
+    {
+      title: "Compare runs",
+      description:
+        "Side by side for runs of variants of the same input (e.g. two versions of an email): checks passed, replies, acted, ignored, " +
+        "concern categories and high-severity signals. Use it to pick the better variant, then get_result on it for the why.",
+      inputSchema: { worlds: z.array(z.string()).min(2).max(10) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ worlds }) =>
+      guard(async () => {
+        const results = await Promise.all(worlds.map(async (w) => (await runs.result(w)).result));
+        return { runs: compareResults(results) };
       }),
   );
 

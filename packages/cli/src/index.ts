@@ -80,9 +80,8 @@ function noise(file: string) {
 
 function init() {
   const root = path.resolve(".");
-  const tsx = path.join(root, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx");
-  const entry = path.join(root, "packages", "mcp", "src", "index.ts");
-  const server = { command: tsx, args: [entry, "--root", root] };
+  const launcher = path.join(root, "scripts", "mcp.mjs");
+  const server = { command: "node", args: [launcher] };
   const desktop =
     process.platform === "darwin"
       ? "~/Library/Application Support/Claude/claude_desktop_config.json"
@@ -92,13 +91,15 @@ function init() {
   console.log(`company-sim MCP server, ready to connect. No API key needed: your AI client does the thinking.
 
 Claude Code: open this folder; .mcp.json already registers "company-sim". Or from anywhere:
-  claude mcp add company-sim -- ${tsx} ${entry} --root ${root}
+  claude mcp add company-sim -- node ${launcher}
 
-Claude Desktop, Cursor, VS Code and other MCP clients: add this server to the client's MCP config
+Claude Desktop, Cursor, VS Code and other MCP clients: add this to the client's MCP config
 (Claude Desktop: ${desktop}):
 ${JSON.stringify({ mcpServers: { "company-sim": server } }, null, 2)}
 
-Hosted (web and mobile clients): pnpm mcp --http 0.0.0.0:8787 with SIM_MCP_TOKEN set, or the Dockerfile.
+Hosted: docker compose -f deploy/docker-compose.yml up -d (set SIM_MCP_TOKEN in deploy/.env),
+or any container host with the Dockerfile; then connect to https://<host>/mcp with
+"Authorization: Bearer <token>".
 
 Then ask your AI client: "Set up the company simulator for my company" (or use its \`setup\` prompt).`);
 }
@@ -114,14 +115,13 @@ async function run(file: string) {
   const how = await sim.kernel.start();
   console.log(`${how} at ${fmtSim(sim.kernel.now)}`);
   const stats = await sim.kernel.run();
-  const { markdown, checks } = await sim.report();
-  const outDir = path.resolve(".runs", sim.worldId);
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(path.join(outDir, "report.md"), markdown);
+  const { checks, reportFile, resultFile, result } = await sim.finish();
   console.log(`\nstopped: ${stats.stopReason} at ${fmtSim(sim.kernel.now)}`);
   console.log(`routed ${stats.routed} events, ${stats.glanced} glances, ${stats.wakes} wakes, $${sim.gateway.meter.cost_usd.toFixed(4)}`);
   for (const c of checks) console.log(`${c.passed ? "PASS" : "FAIL"}  ${c.label}`);
-  console.log(`report: ${path.relative(process.cwd(), path.join(outDir, "report.md"))}`);
+  for (const sig of result.signals.filter((x) => x.severity === "high").slice(0, 5)) console.log(`!  ${sig.message}`);
+  console.log(`report: ${path.relative(process.cwd(), reportFile)}`);
+  console.log(`result: ${path.relative(process.cwd(), resultFile)} (machine-readable, every claim cites event ids)`);
   await sim.close();
 }
 

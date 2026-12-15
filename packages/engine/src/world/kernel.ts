@@ -290,8 +290,45 @@ export class WorldKernel {
     }
     const wakes = batch.filter((j): j is Extract<Job, { kind: "wake" }> => j.kind === "wake");
     if (wakes.length) await this.runWakes(wakes);
+    await this.logModelUsage();
     await this.checkDegrade();
     return batch.length;
+  }
+
+  /** Write the model calls since the last batch to the log, so cost and failures are in the SSOT. */
+  private async logModelUsage() {
+    const calls = this.o.gateway.drainLedger();
+    if (!calls.length) return;
+    const cost = calls.reduce((a, c) => a + c.cost_usd, 0);
+    await this.emit([{ type: EventTypes.modelUsage, ts_sim: this.state.now, source: "kernel", payload: { calls }, meta: { cost_usd: cost } }]);
+  }
+
+  private ended = false;
+
+  /**
+   * Close the run in the log: why it stopped, the routing funnel, wakes and
+   * the model meter. Call once when a run is over; later calls are ignored.
+   */
+  async end(extra: Record<string, unknown> = {}): Promise<SimEvent | null> {
+    if (this.ended) return null;
+    this.ended = true;
+    await this.logModelUsage();
+    const m = this.o.gateway.meter;
+    const [e] = await this.emit([
+      {
+        type: EventTypes.runEnded,
+        ts_sim: this.state.now,
+        source: "kernel",
+        payload: {
+          stop_reason: this.stats.stopReason || "ended",
+          stats: { ...this.stats },
+          meter: { calls: m.calls, tokens_in: m.tokens_in, tokens_out: m.tokens_out, cost_usd: m.cost_usd, by_purpose: m.byPurpose },
+          backend: this.o.gateway.backend === "external" ? this.o.gateway.external!.id : this.o.gateway.backend,
+          ...extra,
+        },
+      },
+    ]);
+    return e!;
   }
 
   /** Earliest scheduled job time, or null. */
@@ -423,7 +460,7 @@ export class WorldKernel {
     const triggers = job.triggers.map((id) => this.state.events.get(id)).filter((e): e is SimEvent => !!e);
     if (triggers.length === 0) return [];
     this.stats.wakes++;
-    const { input, offScript } = await buildWakeInput(
+    const { input, offScript, noise } = await buildWakeInput(
       { pack: this.o.pack, org: this.org, embedder: this.o.embedder, dials: this.dials, seed: this.seed },
       this.state,
       p,
@@ -440,6 +477,7 @@ export class WorldKernel {
         const res = await gateway.complete<Turn>({
           tier: p.tier,
           purpose: "wake",
+          agent: p.id,
           system: inp.core,
           user,
           shape: TURN_SHAPE,
@@ -463,8 +501,16 @@ export class WorldKernel {
         source: agentActor(p.id),
         causation_id: tx.causation_id,
         correlation_id: tx.correlation_id,
-        payload: { triggers: job.triggers, reason: job.reason, urgency: job.urgency, steps: outcome.steps, at_work: atWork(p.working_hours, this.state.now) },
-        meta: { cost_usd: outcome.cost_usd, model: outcome.model, noise: { off_script: offScript, today: input.todayCard } },
+        payload: {
+          triggers: job.triggers,
+          reason: job.reason,
+          urgency: job.urgency,
+          steps: outcome.steps,
+          at_work: atWork(p.working_hours, this.state.now),
+          // Every action the person tried, including rejected ones (approval limit, scope, version).
+          actions: outcome.results.map((r) => ({ tool: r.tool, status: r.status, ok: r.ok, detail: r.detail })),
+        },
+        meta: { cost_usd: outcome.cost_usd, model: outcome.model, noise: { off_script: offScript, biases: noise.biases, forgot: noise.forgot, today: input.todayCard } },
       },
       ...outcome.thoughts.filter(Boolean).map(
         (thought): NewEvent => ({ type: EventTypes.agentThought, ts_sim: this.state.now, source: agentActor(p.id), audience: [p.id], causation_id: tx.causation_id, payload: { thought } }),
@@ -485,6 +531,7 @@ export class WorldKernel {
     const res = await this.o.gateway.complete({
       tier: "T1",
       purpose: "digest",
+      agent,
       system: `You are ${p.name}, ${p.role.title} at ${this.o.pack.company.name}, skimming the things you noted today before going home.`,
       user: `Goal: ${p.role.goal}\n\nNoted today:\n${items.map((x) => `- [${x.id}] ${x.summary}`).join("\n")}\n\nWhat do you keep in mind, and is there ONE item you must still act on (give its id) or none?`,
       shape: `{"facts": ["short facts worth remembering"], "follow_up": "<event id> or null"}`,

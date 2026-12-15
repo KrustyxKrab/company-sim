@@ -78,3 +78,5 @@ noise:
     mbti: sampled (seed container-terminal-v1) with role-informed priors; replace with real MBTI results
     biases: sampled (seed container-terminal-v1)
     voice: hand-written example phrases; replace with interview quotes
+    traits: sampled (seed container-terminal-v1); replace with Big Five or interview results
+    slips: importer defaults, not person-specific

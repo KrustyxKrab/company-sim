@@ -42,6 +42,8 @@ export interface CompletionRequest<T> {
   maxTokens?: number;
   /** Included in the cache key so different noise seeds do not share answers. */
   seed?: string;
+  /** Whose call this is, for the call ledger in the event log. */
+  agent?: string;
 }
 
 export interface CompletionResult<T> {

@@ -119,6 +119,49 @@ describe("simulator over MCP", () => {
     expect(report.markdown).toMatch(/mcp-sampling/);
   });
 
+  it("returns a structured result from the log, with event ids, signals and every model call", async () => {
+    const { call, until } = await connect({ sampling: true });
+    await call("start_run", { scenario: "outreach-predictive-maintenance", world: "res-a", max_wakes: 4 });
+    await until("res-a");
+    const r = await call("get_result", { world: "res-a" });
+    expect(r).toMatchObject({ schema: "company-sim.result/v1", world: "res-a", run: { status: "ended", evidence_quality: "model" } });
+    const inp = r.inputs.find((i: { from: string }) => i.from === SENDER);
+    expect(inp.funnel.acted).toBeGreaterThan(0);
+    expect(inp.people.find((p: { id: string }) => p.id === "maint")).toMatchObject({ outcome: "acted", addressed: true });
+    expect(inp.replies[0].body).toMatch(/Referenzen/);
+    expect(inp.concerns.map((c: { category: string }) => c.category)).toContain("proof");
+    const kinds = r.signals.map((s: { kind: string }) => s.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["positive_reply", "concern"]));
+
+    // Every cited id is a real event in the log.
+    const log = await call("read_events", { world: "res-a", limit: 500 });
+    const ids = new Set(log.events.map((e: { id: string }) => e.id));
+    const cited = [...r.signals.flatMap((s: { evidence: string[] }) => s.evidence), ...inp.people.flatMap((p: { evidence: string[] }) => p.evidence)];
+    expect(cited.length).toBeGreaterThan(0);
+    for (const id of cited) expect(ids.has(id)).toBe(true);
+
+    // The log has what the result rests on: model calls, the glance's own decision, the run's end.
+    const types = new Set(log.events.map((e: { type: string }) => e.type));
+    expect([...types]).toEqual(expect.arrayContaining(["model.usage", "run.ended", "routing.decided", "agent.woke"]));
+    const usage = log.events.filter((e: { type: string }) => e.type === "model.usage").flatMap((e: { payload: { calls: Array<{ purpose: string; backend: string }> } }) => e.payload.calls);
+    expect(usage.some((c: { purpose: string; backend: string }) => c.purpose === "glance" && c.backend === "external")).toBe(true);
+    const glance = log.events
+      .filter((e: { type: string }) => e.type === "routing.decided")
+      .flatMap((e: { payload: { stages: Array<{ stage: string; model_decision?: string }> } }) => e.payload.stages)
+      .find((s: { stage: string }) => s.stage === "glance");
+    expect(glance.model_decision).toBe("act");
+
+    // Sections on request; closed worlds read from result.json; runs compare side by side.
+    expect(Object.keys(await call("get_result", { world: "res-a", include: ["signals"] }))).not.toContain("inputs");
+    await call("start_run", { scenario: "outreach-predictive-maintenance", models: "offline", world: "res-b" });
+    await until("res-b");
+    await call("close_world", { world: "res-a" });
+    const closed = await call("get_result", { world: "res-a" });
+    expect(closed).toMatchObject({ status: "closed", world: "res-a" });
+    const cmp = await call("compare_runs", { worlds: ["res-a", "res-b"] });
+    expect(cmp.runs.map((x: { evidence_quality: string }) => x.evidence_quality)).toEqual(["model", "heuristics_only"]);
+  });
+
   it("tests your own input and chats with an employee", async () => {
     const { call, until } = await connect({ sampling: true });
     await call("start_run", {

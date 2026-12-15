@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { z } from "zod";
 import * as engine from "@company-sim/engine";
@@ -58,8 +59,10 @@ const ui = engine as unknown as {
   listPropKinds?: () => unknown;
 };
 
-function webDist(ws: Workspace) {
-  return path.join(ws.root, "packages/web/dist/index.html");
+/** The web app is part of the installation (this repo), not of the workspace. */
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+function webDist(_ws: Workspace) {
+  return path.join(REPO, "packages/web/dist/index.html");
 }
 
 const REAL_NOISE_KEYS = ["big_five", "hexaco", "interview", "profile"];
@@ -155,7 +158,7 @@ export async function setupStatus(ws: Workspace, runs: RunManager): Promise<{ st
       optional: !uiReady,
       detail: uiReady
         ? existsSync(webDist(ws))
-          ? `Web app built. The scene comes from the company's data; serve with \`pnpm sim serve <scenario> --port 4173\`.`
+          ? `Web app built. The scene comes from the company's data; serve with \`pnpm sim serve scenarios/<scenario>.yaml --port 4173\`.`
           : "build_ui derives the scene from the company and builds the web app once."
         : "The visual UI is not in this version yet. Everything works over MCP meanwhile.",
       tools: ["build_ui", "list_prop_kinds"],
@@ -218,10 +221,17 @@ export function proposeHosting(a: { audience: "just_me" | "team" | "public"; dur
       target: "remote-mcp",
       title: "Remote MCP endpoint for AI clients in the browser",
       fit: a.remote_ai_clients ? 0.95 : 0.2,
-      why: "Clients that cannot start local processes (web or mobile apps) connect to a URL. Same container as above, MCP over Streamable HTTP with a token.",
+      why:
+        "Clients that cannot start local processes (web or mobile apps) connect to a URL. Same container as above, MCP over Streamable HTTP with a bearer token. " +
+        "Caveat: Claude's web and mobile apps connect custom connectors with OAuth or no auth; a fixed bearer header is a beta for some organizations only, and this server has no OAuth sign-in yet. " +
+        "Clients that send headers (Claude Code, Cursor, VS Code, SDKs) work today.",
       runs: "`pnpm mcp --http 0.0.0.0:8787` behind HTTPS",
       needs: ["HTTPS in front (the host's TLS or a reverse proxy)", "SIM_MCP_TOKEN secret"],
-      steps: ["Deploy with docker or a container host", "Add the URL https://<host>/mcp and the token as a custom connector in your AI client"],
+      steps: [
+        "Deploy with docker or a container host",
+        "Claude Code: claude mcp add --transport http company-sim https://<host>/mcp --header \"Authorization: Bearer <token>\"",
+        "Other clients: add the URL https://<host>/mcp with the header Authorization: Bearer <token>",
+      ],
     },
   ];
   return opts.sort((x, y) => y.fit - x.fit);
@@ -326,7 +336,7 @@ export function registerSetupTools(server: McpServer, ws: Workspace, runs: RunMa
         let built = existsSync(webDist(ws));
         let buildLog = "";
         if (!built && a.build) {
-          const r = spawnSync("pnpm", ["build:web"], { cwd: ws.root, encoding: "utf8", timeout: 300_000 });
+          const r = spawnSync("pnpm", ["build:web"], { cwd: REPO, encoding: "utf8", timeout: 300_000 });
           buildLog = `${r.stdout ?? ""}${r.stderr ?? ""}`.slice(-1500);
           built = r.status === 0 && existsSync(webDist(ws));
         }
