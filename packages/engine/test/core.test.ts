@@ -18,7 +18,7 @@ import { Rng } from "../src/util/rng.ts";
 import { amountsInEur } from "../src/agent/tool-gateway.ts";
 import { keywordTopics } from "../src/routing/digest.ts";
 
-const PACK = path.resolve(__dirname, "../../../packs/container-terminal");
+const PACK = path.resolve(__dirname, "../../../test/fixtures/container-terminal");
 
 const ev = (type: string, extra: Partial<NewEvent> = {}): NewEvent => ({ type, ts_sim: 0, source: "kernel", payload: {}, ...extra });
 

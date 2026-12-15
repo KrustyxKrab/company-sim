@@ -324,6 +324,23 @@ export class PackEditor {
     return next;
   }
 
+  /** company.yaml as written (not defaults-filled). */
+  getCompany(): Record<string, unknown> {
+    const raw = YAML.parse(readFileSync(path.join(this.dir, "company.yaml"), "utf8"));
+    return isObj(raw) ? raw : {};
+  }
+
+  /** Edit company.yaml: objects merge key by key, arrays and values replace. The id cannot change. */
+  updateCompany(patch: Record<string, unknown>): Company {
+    const before = this.getCompany();
+    if (patch.id !== undefined && patch.id !== before.id) throw new PackEditError(["company id cannot change"]);
+    const next = mergePatch(before, patch) as Record<string, unknown>;
+    const parsed = CompanySchema.safeParse(next);
+    if (!parsed.success) throw new PackEditError(parsed.error.issues.map((i) => `company.${i.path.join(".") || "(root)"}: ${i.message}`));
+    writeAtomic(path.join(this.dir, "company.yaml"), next);
+    return parsed.data;
+  }
+
   /** Every problem in the pack as it is on disk now. */
   validate(): string[] {
     return this.problemsFor(this.readPeople());

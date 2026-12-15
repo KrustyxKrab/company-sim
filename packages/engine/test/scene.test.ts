@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { deriveScene, kindOf, listPropKinds, loadPack, personalityCard, SceneSchema, validateScene, type CompanyPack } from "../src/index.ts";
 
-const PACK = path.resolve(__dirname, "../../../packs/container-terminal");
+const PACK = path.resolve(__dirname, "../../../test/fixtures/container-terminal");
 
 /** The terminal pack, re-dressed as another company: same people, other words. */
 function asCompany(pack: CompanyPack, over: { summary: string; topics: string[]; teams?: Record<string, string>; scene?: unknown }): CompanyPack {
@@ -78,14 +78,14 @@ describe("personality card", () => {
     const card = personalityCard(cfo);
     expect(card.axes).toHaveLength(4);
     expect(card.axes[0]!.kind).toBe("sampled"); // the terminal's MBTI was sampled with a seed
-    expect(card.grounding).toMatch(/Synthetic/);
+    expect(card.grounding).toMatch(/Synthetic|sampled/);
     expect(card.prompt).toContain(`## Personality (${card.type})`);
     expect(card.effects.map((e) => e.where)).toEqual(["Prompt", "Attention", "Biases", "Slips", "Daily state"]);
   });
 
   it("reads an MBTI-only profile as MBTI only, with untouched traits at their defaults", async () => {
     const pack = await loadPack(PACK);
-    const p = { ...pack.people[0]!, noise: { ...pack.people[0]!.noise, traits: { risk_appetite: 0.5, conscientiousness: 0.6, neuroticism: 0.4, curiosity: 0.5, agreeableness: 0.5 }, biases: {}, provenance: {} } };
+    const p = { ...pack.people[0]!, noise: { ...pack.people[0]!.noise, traits: { risk_appetite: 0.5, conscientiousness: 0.6, neuroticism: 0.4, curiosity: 0.5, agreeableness: 0.5 }, biases: {}, provenance: {}, grounding: undefined } };
     const card = personalityCard(p);
     expect(card.axes.every((a) => a.kind === "measured")).toBe(true);
     expect(card.traits.every((t) => t.kind === "default")).toBe(true);
@@ -100,6 +100,7 @@ describe("personality card", () => {
       grounding: {
         basis: "real_data",
         summary: "Interview with the controller, March",
+        sources: [{ kind: "interview" as const, label: "controller interview" }],
         fields: { "traits.curiosity": { value: 0.7, source: "interview", confidence: "medium", why: "asked about new tools", evidence: "Ich probiere gern Neues aus." } },
       },
     };

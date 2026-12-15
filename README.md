@@ -27,9 +27,9 @@ command) prints the config to paste. The guided setup (`setup_status`) walks thr
 1. **Company**: name, mission, culture, teams, key numbers, topics (`create_company`)
 2. **People**: roles, approval limits, reporting lines, personalities, ideally from real MBTI,
    Big Five, HEXACO or interview data (`create_employee`, `update_team`)
-3. **Scenario**: what you want to test (`create_scenario`)
-4. **Models**: nothing to configure; your AI client thinks unless you set a key
-5. **First run** and its report (`start_run`, `get_report`)
+3. **Models**: nothing to configure; your AI client thinks unless you set a key
+4. **Test something**: send in anything (an email, offer, idea, policy, news, a price change) and read the report (`start_run { inputs }`, `get_report`)
+5. **Save a test** to repeat it, optional (`save_test`, `create_scenario`)
 6. **UI**: generated from the company's data (`build_ui`)
 7. **Hosting**: local, Docker, a managed container host or a remote MCP endpoint (`propose_hosting`, `choose_hosting`)
 
@@ -39,13 +39,24 @@ Progress is saved in `.company-sim/state.json`, so the next session continues wh
 
 ```bash
 pnpm install
-pnpm sim validate packs/container-terminal
-pnpm sim run scenarios/outreach-predictive-maintenance.yaml          # live if a key is set, else offline
-pnpm sim run scenarios/news-warning-strike.yaml --offline --runtime inproc
-pnpm sim chat scenarios/outreach-predictive-maintenance.yaml cfo     # talk to one person (terminal)
-pnpm serve scenarios/outreach-predictive-maintenance.yaml            # Watch & Talk UI on http://localhost:4173
+pnpm sim validate packs/<company>
+pnpm serve [<company>]                                # Watch & Talk UI on http://localhost:4173; send anything in from there
+pnpm sim run [<company>] --input '{"kind":"email","from":"You (Your Co)","to":["<person-id>"],"title":"...","body":"..."}'
+pnpm sim chat [<company>] <person-id>                 # talk to one person (terminal)
+pnpm sim run scenarios/<saved-test>.yaml              # replay a saved test (live if a key is set, else offline)
 pnpm test
 ```
+
+The simulation is scenario-agnostic: it needs only a company (default: the selected one). What you
+want to test comes in as inputs while it runs: an email or chat to someone, an offer, an idea, a
+policy, news, or a state change (a price, a budget cut). That works the same for your own
+organisation and for a customer you want to test something on upfront. A scenario file is only a
+saved test: the same inputs and success checks, to replay after a change or run many times ("Save
+as test" in the UI, `save_test` over MCP).
+
+The repo ships with no company: `packs/` and `scenarios/` start empty and fill up through the guided
+setup or the grounding playbook. To try the commands without your own company, use the test
+fixture: `pnpm serve test/fixtures/container-terminal --offline`.
 
 Without an API key the simulator runs in **offline mode**: deterministic heuristics stand in for
 every model call, so the whole pipeline (routing, wakes, tools, report) runs for free. Offline
@@ -128,7 +139,7 @@ scenario input / news / chat / agent message
 
 ## Watch & Talk UI
 
-`pnpm serve <scenario.yaml> [--speed 6] [--offline]` builds the web app and runs the world at a
+`pnpm serve [<company>|<saved-test.yaml>] [--speed 6] [--offline]` builds the web app and runs the world at a
 paced speed (simulated minutes per real second), streaming events over WebSocket. The browser
 holds no simulation state.
 
@@ -174,7 +185,7 @@ A new prop kind is a keyword entry in `PROP_KINDS` (engine) plus a figure regist
 `registerProp` in `packages/web/src/scene/props.ts`. The drawing engine is hairline's, vendored
 under `packages/web/src/iso` (MIT).
 
-For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-sim/web dev`
+For UI development run `pnpm sim serve <company>` and `pnpm --filter @company-sim/web dev`
 (Vite on :5173, proxied to the sim server on :4173).
 
 ## Extending
@@ -185,7 +196,7 @@ For UI development run `pnpm sim serve <scenario>` and `pnpm --filter @company-s
 | Your own personality data | `noise:` in a person file, or a reusable profile in `packs/<company>/noise/<id>.yaml`; see below |
 | A company | a new folder with `company.yaml`, `org.yaml`, `people/`, `instructions.md`, `skills/`, `sops/` |
 | People from ct-sim job JSONs | `pack/import-ctsim.ts`, see `scripts/build-terminal-pack.ts` |
-| A scenario | `scenarios/*.yaml` (inputs, success checks, budget, dials, runtime) |
+| A saved test | `scenarios/*.yaml` (inputs, success checks, budget, dials, runtime); "Save as test" in the UI or `save_test` writes one |
 | A model provider | `PROVIDERS` and tier routes in `models/config.ts` (OpenAI- or Anthropic-style) |
 | An event store | implement `EventStore` (`events/store.ts`) |
 | A tool | add to `ActionSchema` + `ToolGateway.execute` with its contract and checks |
@@ -220,11 +231,50 @@ noise:
 
 ```bash
 pnpm sim noise examples/noise/skeptical-controller.yaml       # compile and show provenance
-pnpm sim validate packs/container-terminal --noise-lib examples/noise
+pnpm sim validate packs/<your-company> --noise-lib examples/noise
 ```
 
 Extra library folders go in a scenario as `noise_libraries: [../my-profiles]`, or `--noise-lib` on
 the CLI and MCP server. Keep only consented, anonymised data in shared libraries.
+
+## Copy a real company (grounding)
+
+Typing a company in gives a plausible company; grounding it in evidence gives *the* company. Say
+*"Copy <company> into the simulator"* or use the `ground_company` prompt: your AI client reads
+sources with its own tools (web, Drive, Notion, Slack, mail, calendar) and follows
+`company-sim://playbook`. The server keeps an evidence ledger and compiles it into the pack:
+
+- `set_grounding_policy`: which company, and the mode. `outside_in` (a prospect or partner seen from
+  outside) takes public sources only and models people's personality from role priors, never from
+  their personal traces. `inside_out` (your own company) takes internal sources; email, calendar and
+  chat aggregates need a works agreement or each person's consent, and names are pseudonymised.
+- `add_evidence`: source items with kind, URI, lawful basis and a short excerpt (max 280
+  characters). The privacy gate rejects what the policy does not allow and special categories
+  (health, religion, politics, union membership, ...).
+- `add_claims`: one fact each, on `company`, `team:<id>`, `person:<id>`, `relation:<a>-><b>` or
+  `process:<id>`, with method (stated, observed, aggregated, inferred, prior), confidence and evidence ids.
+- `compile_grounding`: resolves claims (stated beats inferred beats priors, agreeing sources add up,
+  close disagreements become conflicts) and writes the pack with a `grounding` record per field. It
+  creates the company if needed and keeps values a person typed by hand unless `overwrite` is set.
+- `ingest_status`: coverage per person and field, conflicts, and what to fetch next, people with the
+  most authority first. `explain_field` shows why a value is what it is; `forget_subject` erases a person.
+
+Mail, calendar and chat come in through the user's own model connectors (Gmail, Outlook, Calendar,
+Slack): the agent reads metadata, computes numbers (reply times, who answers whom, meeting load) and
+stores only those. The ledger lives in `.company-sim/grounding/<company>/` (gitignored); the pack
+carries values and evidence titles only.
+
+**Uncertainty.** Every run draws each numeric person value (personality, biases, slips, approval
+limit, relationships, attention) around its best estimate, with a spread set by its confidence: a
+value from a signed policy barely moves, a role prior moves a lot. Draws are seeded and logged in
+`world.started`. `start_ensemble` runs the same inputs several times; `get_ensemble_result` reports
+how often each person acted, check pass rates, and the unknowns that changed the outcome.
+`uncertainty: { scale: 0 }` in a scenario (or `uncertainty: 0` on `start_run`) uses best estimates only.
+
+**In the UI**, click the company name for every company field, or a person's Profile tab for every
+person field, each with its source (sourced, estimate, typed in, default, missing); click a source
+for the evidence and links. The panels are built from the pack (`engine/src/pack/fields.ts`), so new
+fields show up without UI changes.
 
 ## MCP native
 
@@ -235,7 +285,7 @@ client. A key is still an option.
 
 ```bash
 pnpm mcp                                   # workspace mode: setup_status creates or selects a company
-pnpm mcp --pack packs/container-terminal   # start with one company active
+pnpm mcp --pack packs/<your-company>   # start with one company active
 pnpm mcp --http                            # Streamable HTTP at /mcp on 0.0.0.0:$PORT (default 8787); needs SIM_MCP_TOKEN
 docker compose -f deploy/docker-compose.yml up -d   # same, with Postgres for durable event logs
 ```
@@ -272,7 +322,7 @@ an assistant is slower than an API.
 | Companies | `list_companies`, `select_company`, `create_company`, `update_team` |
 | Employees | `list_employees`, `get_employee`, `create_employee`, `update_employee`, `delete_employee`, `list_teams`, `validate_pack` |
 | Personality | `list_noise_profiles`, `preview_noise`, `save_noise_profile` |
-| Runs | `list_scenarios`, `start_run` (with your own `inputs` to test), `run_status`, `stop_run`, `close_world` |
+| Runs | `start_run` (a company plus your `inputs`, or a saved test), `start_ensemble`, `get_ensemble_result`, `save_test`, `list_scenarios`, `run_status`, `stop_run`, `close_world` |
 | Models | `pending_turns`, `answer_turns` |
 | Talk | `chat_employee`, `get_chat_replies` |
 | Data | `read_events`, `get_report` |
@@ -302,13 +352,14 @@ packages/web     Vite + React, hairline line-art scene (iso/ vendored engine, sc
 packages/cli     sim validate | noise | run | chat | serve | worlds | init
 packages/mcp     MCP server: company editing, runs, model turns (sampling or client), events, reports, setup
 examples/noise             bring-your-own noise examples (Big Five + interview, 16Personalities)
-packs/container-terminal   11 people from ct-sim role data (fictional company)
-scenarios/                 outreach pilot, warning-strike news
+packs/                     your companies (empty until setup or grounding creates one)
+scenarios/                 your scenarios (empty until setup creates one)
+test/fixtures/             a fictional container terminal (11 people) and two scenarios, for tests only
 ```
 
 ## Status and next steps
 
-- Done: headless core, container-terminal pack, two scenarios, offline mode, Watch & Talk UI in the hairline style with generative scenes, 32 tests.
+- Done: headless core, a fictional container-terminal test fixture with two scenarios, offline mode, Watch & Talk UI in the hairline style with generative scenes, 32 tests.
 - Not yet verified: live model calls (needs an OpenCode Zen key), the Postgres store against a
   real database.
 - Next: Test mode (drag an input onto a person or team, run N forks, side-by-side outcomes);

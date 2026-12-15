@@ -1,6 +1,6 @@
 id: news-warning-strike
 title: Warning strike announced in the port
-pack: ../packs/container-terminal
+pack: ../container-terminal
 seed: 7
 start: { day: 1, hour: 6 }
 task: How does the company react to a news item about a warning strike on Thursday?

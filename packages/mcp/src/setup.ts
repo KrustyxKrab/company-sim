@@ -1,8 +1,8 @@
 // Guided setup over MCP. After cloning, a user opens the repo in an AI client
 // (the repo ships .mcp.json) and says "set up my company". The client follows
 // setup_status step by step: create the company, add people (optionally from
-// real personality data), write a first scenario, check how models will run,
-// do a first run, build the UI from the company's data, and pick a place to
+// real personality data), check how models will run, test something by
+// sending it in (no scenario needed), optionally save it as a repeatable test, build the UI from the company's data, and pick a place to
 // host it. Every step is a normal tool, so the same flow works by hand.
 
 import { spawnSync } from "node:child_process";
@@ -86,8 +86,8 @@ export async function setupStatus(ws: Workspace, runs: RunManager): Promise<{ st
     done: !!dir,
     detail: dir
       ? `Active: ${path.basename(dir)}.`
-      : `${companies.length ? `Available: ${companies.map((c) => c.id).join(", ")} (container-terminal is a demo). ` : ""}Ask the user about their company (name, what it does, mission, culture, teams, key numbers, topics people care about) and create it.`,
-    tools: ["create_company", "select_company", "list_companies"],
+      : `${companies.length ? `Available: ${companies.map((c) => c.id).join(", ")} ` : ""}Ask the user about their company (name, what it does, mission, culture, teams, key numbers, topics people care about) and create it, or copy a real company from evidence with the grounding playbook (company-sim://playbook).`,
+    tools: ["create_company", "select_company", "list_companies", "set_grounding_policy"],
   });
 
   if (dir) {
@@ -119,17 +119,6 @@ export async function setupStatus(ws: Workspace, runs: RunManager): Promise<{ st
       tools: ["preview_noise", "save_noise_profile", "update_employee"],
     });
 
-    const scenarios = scenariosFor(ws, dir);
-    steps.push({
-      id: "scenario",
-      title: "Write a first scenario",
-      done: scenarios.length > 0,
-      detail: scenarios.length
-        ? `Scenarios: ${scenarios.map((s) => s.id).join(", ")}.`
-        : "Ask what the user wants to test (a cold email, a product, a policy, news) and who should receive it; create_scenario writes it.",
-      tools: ["create_scenario"],
-    });
-
     const backend = hasAnyKey() ? "your own key (byok)" : "your AI client (MCP sampling if supported, else client turns)";
     steps.push({
       id: "models",
@@ -139,15 +128,30 @@ export async function setupStatus(ws: Workspace, runs: RunManager): Promise<{ st
       tools: [],
     });
 
-    const ids = new Set(scenarios.map((s) => s.id));
-    const logged = existsSync(ws.runsDir) ? readdirSync(ws.runsDir).filter((f) => f.endsWith(".events.jsonl") && [...ids].some((id) => f.startsWith(`${id}-`))) : [];
-    const open = runs.list().filter((r) => ids.has(path.basename(r.scenario).replace(/\.ya?ml$/, "")) || [...ids].some((id) => r.world.startsWith(`${id}-`)));
+    // The simulation is open: anything can be tested by sending it in. Saved tests are optional.
+    const companyId = path.basename(dir);
+    const logged = existsSync(ws.runsDir) ? readdirSync(ws.runsDir).filter((f) => f.endsWith(".events.jsonl")) : [];
+    const open = runs.list();
+    const scenarios = scenariosFor(ws, dir);
     steps.push({
       id: "first_run",
-      title: "Do a first run",
+      title: "Test something",
       done: logged.length > 0 || open.some((r) => r.status !== "running"),
-      detail: logged.length ? `${logged.length} run log(s) in ${path.relative(ws.root, ws.runsDir)}.` : "start_run, follow run_status (answer pending_turns if models=client), then get_report.",
-      tools: ["start_run", "run_status", "pending_turns", "answer_turns", "get_report"],
+      detail: logged.length
+        ? `${logged.length} run log(s) in ${path.relative(ws.root, ws.runsDir)}.`
+        : `Ask what the user wants to test against ${companyId}: an email to someone, an offer, a product idea, a policy, news, a price change. ` +
+          "Turn it into inputs and start_run { inputs } (no scenario needed), or start_ensemble for several runs. Follow run_status (answer pending_turns if models=client), then get_result.",
+      tools: ["start_run", "start_ensemble", "run_status", "pending_turns", "answer_turns", "get_result"],
+    });
+    steps.push({
+      id: "scenario",
+      title: "Save a test to repeat it",
+      optional: true,
+      done: scenarios.length > 0,
+      detail: scenarios.length
+        ? `Saved tests: ${scenarios.map((s) => s.id).join(", ")}.`
+        : "When a test is worth repeating (after a change, or to compare variants), save_test stores its inputs and checks; create_scenario writes one from scratch.",
+      tools: ["save_test", "create_scenario"],
     });
 
     const uiReady = typeof ui.deriveScene === "function";
@@ -158,7 +162,7 @@ export async function setupStatus(ws: Workspace, runs: RunManager): Promise<{ st
       optional: !uiReady,
       detail: uiReady
         ? existsSync(webDist(ws))
-          ? `Web app built. The scene comes from the company's data; serve with \`pnpm sim serve scenarios/<scenario>.yaml --port 4173\`.`
+          ? `Web app built. The scene comes from the company's data; serve with \`pnpm sim serve ${path.basename(dir)} --port 4173\` and send anything in from the UI.`
           : "build_ui derives the scene from the company and builds the web app once."
         : "The visual UI is not in this version yet. Everything works over MCP meanwhile.",
       tools: ["build_ui", "list_prop_kinds"],
@@ -195,7 +199,7 @@ export function proposeHosting(a: { audience: "just_me" | "team" | "public"; dur
       title: "Your machine",
       fit: a.audience === "just_me" ? 1 : 0.3,
       why: "Free, private, nothing to operate. Your AI client starts the MCP server itself from .mcp.json.",
-      runs: "MCP over stdio started by your client; UI with `pnpm sim serve <scenario>` on 127.0.0.1:4173; run logs in .runs/",
+      runs: "MCP over stdio started by your client; UI with `pnpm sim serve <company>` on 127.0.0.1:4173; run logs in .runs/",
       needs: ["Node 22+", "pnpm"],
       steps: ["Nothing more: this is how it runs now."],
     },
@@ -243,7 +247,7 @@ export function registerSetupTools(server: McpServer, ws: Workspace, runs: RunMa
     {
       title: "Setup status",
       description:
-        "Where the guided setup stands: every step (install, company, people, personality, scenario, models, first run, UI, hosting) with done, " +
+        "Where the guided setup stands: every step (install, company, people, personality, models, test something, save a test, UI, hosting) with done, " +
         "what to ask or do next and which tools complete it. Call it first and after each step.",
       inputSchema: {},
       annotations: { readOnlyHint: true },
@@ -254,9 +258,9 @@ export function registerSetupTools(server: McpServer, ws: Workspace, runs: RunMa
   server.registerTool(
     "create_scenario",
     {
-      title: "Create scenario",
+      title: "Write a saved test",
       description:
-        "Write scenarios/<id>.yaml for the active company: what to test (task), the inputs (email, idea, offer, news, state patch at a simulated day/hour), " +
+        "Optional: you can test anything with start_run { inputs } without this. Writes a reusable test, scenarios/<id>.yaml, for the active company: what to test (task), the inputs (email, idea, offer, news, state patch at a simulated day/hour), " +
         "how to judge it (success checks: reply_to_sender, woke, state, message_mentions) and a budget.",
       inputSchema: {
         id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
@@ -340,14 +344,13 @@ export function registerSetupTools(server: McpServer, ws: Workspace, runs: RunMa
           buildLog = `${r.stdout ?? ""}${r.stderr ?? ""}`.slice(-1500);
           built = r.status === 0 && existsSync(webDist(ws));
         }
-        const scenario = scenariosFor(ws, dir)[0]?.file ?? "scenarios/<scenario>.yaml";
         return {
           available: true,
           scene,
           files: [path.relative(ws.root, companyFile)],
           built,
           ...(buildLog && !built ? { build_log: buildLog } : {}),
-          serve: `pnpm sim serve ${scenario} --port 4173`,
+          serve: `pnpm sim serve ${path.basename(dir)} --port 4173`,
         };
       }),
   );

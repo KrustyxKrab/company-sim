@@ -1,9 +1,9 @@
 // sim: command line for the company simulator.
 //   sim validate <pack> [--noise-lib dir[,dir]]
 //   sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]   compile a bring-your-own noise source
-//   sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]
-//   sim chat <scenario.yaml> <person-id> [--offline|--live] [--world id]
-//   sim serve <scenario.yaml> [--port 4173] [--speed 6]   (Watch & Talk UI)
+//   sim run [company|test.yaml] [--input <json>] [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]
+//   sim chat [company|test.yaml] <person-id> [--offline|--live] [--world id]
+//   sim serve [company|test.yaml] [--port 4173] [--speed 6]   (Watch & Talk UI)
 //   sim worlds
 //   sim init                      how to connect your AI client to the MCP server
 
@@ -21,6 +21,8 @@ import {
   loadPack,
   loadScenario,
   loadNoiseLibrary,
+  resolveTarget,
+  ScenarioInputSchema,
   mbtiType,
   NoiseSourceError,
   PackValidationError,
@@ -104,8 +106,19 @@ or any container host with the Dockerfile; then connect to https://<host>/mcp wi
 Then ask your AI client: "Set up the company simulator for my company" (or use its \`setup\` prompt).`);
 }
 
-async function run(file: string) {
-  const scenario = loadScenario(file);
+/** --input '<json>': one input or a list, added to the run (an email, offer, news, policy, state change). */
+function cliInputs() {
+  const raw = opt("input");
+  if (!raw) return [];
+  const list = JSON.parse(raw);
+  return (Array.isArray(list) ? list : [list]).map((x) => ScenarioInputSchema.parse({ at: { day: 0, hour: 9 }, ...x }));
+}
+
+async function run(target: string | undefined) {
+  const base = resolveTarget(target);
+  const extra = cliInputs();
+  if (!base.file && !extra.length) throw new Error(`nothing to test: pass --input '{"kind":"email","from":"You","to":["<person>"],"title":"...","body":"..."}' or a saved test (scenario file)`);
+  const scenario = { ...base, inputs: [...base.inputs, ...extra] };
   const quiet = flags.has("quiet");
   const runtime = opt("runtime") as "inproc" | "worker" | undefined;
   const sim = await createSim({ scenario, mode: mode(), runtime, worldId: opt("world"), log: quiet ? undefined : (l) => console.log(l) });
@@ -125,8 +138,8 @@ async function run(file: string) {
   await sim.close();
 }
 
-async function chat(file: string, person: string) {
-  const scenario = loadScenario(file);
+async function chat(target: string | undefined, person: string) {
+  const scenario = resolveTarget(target);
   const sim = await createSim({
     scenario: { ...scenario, inputs: [] },
     mode: mode(),
@@ -156,21 +169,21 @@ async function main() {
   const [cmd, a, b] = positional;
   switch (cmd) {
     case "validate":
-      return validate(a ?? "packs/container-terminal");
+      if (!a) throw new Error("usage: sim validate <pack dir> (e.g. packs/<your-company>)");
+      return validate(a);
     case "noise":
       if (!a) throw new Error("usage: sim noise <source.yaml> [--pack dir] [--noise-lib dir]");
       return noise(a);
     case "run":
-      if (!a) throw new Error("usage: sim run <scenario.yaml>");
       return run(a);
     case "chat":
-      if (!a || !b) throw new Error("usage: sim chat <scenario.yaml> <person-id>");
-      return chat(a, b);
+      if (!a) throw new Error("usage: sim chat [company|test.yaml] <person-id>");
+      return b ? chat(a, b) : chat(undefined, a);
     case "serve": {
-      if (!a) throw new Error("usage: sim serve <scenario.yaml> [--port 4173] [--speed 6]");
       const staticDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
       await startServer({
-        scenario: loadScenario(a),
+        scenario: resolveTarget(a),
+        scenariosDir: path.resolve("scenarios"),
         port: Number(opt("port") ?? 4173),
         speed: Number(opt("speed") ?? 10),
         mode: mode(),
@@ -188,7 +201,7 @@ async function main() {
     }
     default:
       console.log(
-        "usage:\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run <scenario.yaml> [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat <scenario.yaml> <person-id> [--offline|--live]\n  sim serve <scenario.yaml> [--port 4173] [--speed 6] [--offline|--live]\n  sim worlds\n  sim init",
+        "usage (company = a folder or an id under packs/, default the selected one; test.yaml = a saved test):\n  sim validate <pack> [--noise-lib dir[,dir]]\n  sim noise <source.yaml> [--pack dir] [--noise-lib dir[,dir]]\n  sim run [company|test.yaml] [--input '<json>'] [--offline|--live] [--runtime inproc|worker] [--world id] [--quiet]\n  sim chat [company|test.yaml] <person-id> [--offline|--live]\n  sim serve [company|test.yaml] [--port 4173] [--speed 6] [--offline|--live]\n  sim worlds\n  sim init",
       );
   }
 }

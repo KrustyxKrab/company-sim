@@ -1,4 +1,4 @@
-// One-off generator for packs/container-terminal from ct-sim job JSONs.
+// One-off generator for the test fixture company (test/fixtures/container-terminal) from ct-sim job JSONs.
 // Usage: pnpm tsx scripts/build-terminal-pack.ts <path-to-ct-sim/jobs>
 // After generation, people files are curated by hand (voice, relationships,
 // private goals). Re-running overwrites people/*.yaml: commit first.
@@ -10,7 +10,7 @@ import { importCtSimJob, type ImportSpec } from "../packages/engine/src/pack/imp
 
 const jobsDir = process.argv[2];
 if (!jobsDir) throw new Error("usage: build-terminal-pack.ts <ct-sim/jobs>");
-const out = path.resolve("packs/container-terminal");
+const out = path.resolve("test/fixtures/container-terminal");
 
 const specs: Array<Omit<ImportSpec, "source" | "sourceRel"> & { file: string }> = [
   { id: "cfo", name: "Thomas Brandt", team: "finance", reports_to: "md", file: "Chief-Financial-Officer.json", approval_limit_eur: 250000, topics: ["budget", "capex", "contract", "kpi"], state_scope: ["finance"], tier: "T2" },

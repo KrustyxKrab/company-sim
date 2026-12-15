@@ -42,6 +42,8 @@ export interface KernelOptions {
   log?: (line: string) => void;
   /** Called for every committed event (live UIs subscribe here). */
   onEvent?: (e: SimEvent) => void;
+  /** Extra fields for the world.started payload (e.g. the uncertainty draws). */
+  startMeta?: Record<string, unknown>;
 }
 
 export interface RunStats {
@@ -146,6 +148,7 @@ export class WorldKernel {
                   ? this.o.gateway.tiers
                   : { backend: this.o.gateway.external!.id, heuristic_tiers: [...this.o.gateway.heuristicTiers] },
             runtime: this.o.host.kind,
+            ...(this.o.startMeta ?? {}),
           },
         },
       ]);

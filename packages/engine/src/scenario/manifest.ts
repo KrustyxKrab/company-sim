@@ -1,7 +1,7 @@
 // Scenario manifest: the contract of a run. Injected input state + task +
 // success criteria + budget + stop rule + noise dials + seeds.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
@@ -72,6 +72,11 @@ export const ScenarioSchema = z.object({
       off_script: z.number().min(0).max(1).default(1),
     })
     .default({}),
+  /**
+   * Values we are unsure about vary per run: each run draws them around their best estimate with a
+   * spread set by their confidence (grounding/uncertainty.ts). scale 0 = always the best estimate.
+   */
+  uncertainty: z.object({ scale: z.number().min(0).max(3).default(1) }).default({}),
   approvals: z.enum(["watch", "in_loop"]).default("watch"),
   runtime: z.enum(["inproc", "worker"]).default("worker"),
   /** Max agent loop steps per wake. */
@@ -93,4 +98,55 @@ export function loadScenario(file: string): Scenario {
     packDir: path.resolve(base, parsed.data.pack),
     noiseLibraryDirs: parsed.data.noise_libraries.map((d) => path.resolve(base, d)),
   };
+}
+
+/**
+ * A run needs only a company. Everything a scenario file holds (seed, start,
+ * budget, dials, inputs, checks) has a default, so the simulation is open:
+ * what you want to test comes in as inputs (an email, an offer, news, a
+ * policy, a state change) while it runs, from the UI, the CLI or MCP.
+ * A scenario file is a saved test: the same inputs and checks, replayable.
+ */
+export function openScenario(packDir: string, overrides: Partial<z.input<typeof ScenarioSchema>> = {}): Scenario {
+  const parsed = ScenarioSchema.parse({ id: "open", title: "Open simulation", ...overrides, pack: packDir });
+  return { ...parsed, packDir: path.resolve(packDir), noiseLibraryDirs: parsed.noise_libraries.map((d) => path.resolve(d)) };
+}
+
+/** Write a scenario as a saved test. The pack path is stored relative to the file. */
+export function scenarioYaml(s: Scenario, file: string): string {
+  const { file: _f, packDir, noiseLibraryDirs, ...rest } = s as Scenario & Record<string, unknown>;
+  const dir = path.dirname(path.resolve(file));
+  return YAML.stringify(
+    {
+      ...rest,
+      pack: path.relative(dir, packDir) || ".",
+      noise_libraries: (noiseLibraryDirs ?? []).map((d) => path.relative(dir, d)),
+    },
+    { lineWidth: 0 },
+  );
+}
+
+/**
+ * What to simulate, from a command-line argument: a scenario file (a saved
+ * test), a company folder, a company id under packs/, or nothing (the company
+ * selected in .company-sim/state.json, or the only one in packs/).
+ */
+export function resolveTarget(arg: string | undefined, root = process.cwd()): Scenario {
+  const packsDir = path.join(root, "packs");
+  const isPack = (d: string) => existsSync(path.join(d, "company.yaml"));
+  if (arg && /\.ya?ml$/i.test(arg)) return loadScenario(path.resolve(root, arg));
+  if (arg) {
+    for (const d of [path.resolve(root, arg), path.join(packsDir, arg)]) if (isPack(d)) return openScenario(d);
+    throw new Error(`${arg} is neither a scenario file nor a company (no company.yaml in ${arg} or packs/${arg})`);
+  }
+  const stateFile = path.join(root, ".company-sim", "state.json");
+  const active = existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, "utf8")) as { active?: string }).active : undefined;
+  if (active && isPack(path.join(packsDir, active))) return openScenario(path.join(packsDir, active));
+  const all = existsSync(packsDir) ? readdirSync(packsDir).filter((d) => isPack(path.join(packsDir, d))) : [];
+  if (all.length === 1) return openScenario(path.join(packsDir, all[0]!));
+  throw new Error(
+    all.length
+      ? `several companies (${all.join(", ")}): name one, e.g. sim serve ${all[0]}`
+      : "no company yet: create one with your AI client (\"set up the company simulator\") or copy a real one (ground_company)",
+  );
 }

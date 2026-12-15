@@ -116,7 +116,10 @@ export class RunManager {
   }
 
   async start(server: Server, o: {
-    scenarioFile: string;
+    /** A saved test (scenario file), or... */
+    scenarioFile?: string;
+    /** ...a company alone (openScenario): the simulation is open, inputs say what to test. */
+    base?: Scenario;
     kind: "run" | "chat";
     models: ModelChoice;
     world?: string;
@@ -128,14 +131,21 @@ export class RunManager {
     inputs?: ScenarioInput[];
     replaceInputs?: boolean;
     task?: string;
+    /** Overrides the scenario's seed (ensembles use one seed per run). */
+    seed?: string;
+    /** Spread for uncertain values; 0 = best estimates only. Default: the scenario's (1). */
+    uncertaintyScale?: number;
   }): Promise<Run> {
     const models = this.resolveModels(o.models, server);
-    const loaded = loadScenario(o.scenarioFile);
+    if (!o.base && !o.scenarioFile) throw new Error("give a company or a saved test");
+    const loaded = o.base ?? loadScenario(o.scenarioFile!);
     const base: Scenario = { ...loaded, noiseLibraryDirs: [...(loaded.noiseLibraryDirs ?? []), ...(this.opts.noiseLibraries ?? [])] };
     const external = models === "sampling" || models === "client";
     const scenario: Scenario = {
       ...base,
       task: o.task ?? base.task,
+      seed: o.seed ?? base.seed,
+      uncertainty: o.uncertaintyScale !== undefined ? { scale: o.uncertaintyScale } : base.uncertainty,
       inputs: o.kind === "chat" ? [] : [...(o.replaceInputs ? [] : base.inputs), ...(o.inputs ?? [])],
       budget: {
         ...base.budget,
@@ -160,7 +170,7 @@ export class RunManager {
       heuristicTiers,
     });
     const run: Run = {
-      info: { world, scenario: path.relative(process.cwd(), o.scenarioFile), kind: o.kind, models, heuristic_tiers: heuristicTiers, status: "running" },
+      info: { world, scenario: o.scenarioFile ? path.relative(process.cwd(), o.scenarioFile) : `company:${path.basename(loaded.packDir)}`, kind: o.kind, models, heuristic_tiers: heuristicTiers, status: "running" },
       sim,
       chatReplies: [],
     };

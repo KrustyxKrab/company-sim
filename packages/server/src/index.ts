@@ -3,7 +3,7 @@
 // holds simulation state: it renders what it receives and sends commands back
 // over plain HTTP.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
@@ -13,14 +13,24 @@ import {
   fmtSim,
   mbtiType,
   ScenarioInputSchema,
+  SuccessCheckSchema,
+  inputsFromEvents,
+  scenarioYaml,
+  type ScenarioInput,
   type Scenario,
   type SimEvent,
   deriveScene,
   personalityCard,
+  describeCompany,
+  describePerson,
+  PackEditor,
 } from "@company-sim/engine";
 
 export interface ServerOptions {
+  /** What to simulate: a company alone (openScenario) or a saved test. */
   scenario: Scenario;
+  /** Where "Save as test" writes scenario files. Default: <cwd>/scenarios. */
+  scenariosDir?: string;
   port?: number;
   mode?: "auto" | "offline" | "live";
   runtime?: "inproc" | "worker";
@@ -159,13 +169,34 @@ export async function startServer(o: ServerOptions) {
     };
   }
 
+  /** The pack files as written, to tell hand-written values from defaults. */
+  function raw(): PackEditor | undefined {
+    try {
+      return new PackEditor(sim.pack.dir);
+    } catch {
+      return undefined;
+    }
+  }
+  function rawPerson(id: string): unknown {
+    try {
+      return raw()?.getEmployee(id).source;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** What was sent into this world, as replayable inputs (for "Save as test"). */
+  function savedInputs(): ScenarioInput[] {
+    return inputsFromEvents(recent);
+  }
+
   function hello() {
     const pack = sim.pack;
     return {
       world: sim.worldId,
       offline: sim.gateway.offline,
       scenario: { id: o.scenario.id, title: o.scenario.title, task: o.scenario.task },
-      company: { id: pack.company.id, name: pack.company.name, summary: pack.company.summary, language: pack.company.language },
+      company: { id: pack.company.id, name: pack.company.name, summary: pack.company.summary, language: pack.company.language, profile: describeCompany(pack, raw()?.getCompany()) },
       scene: deriveScene(pack),
       teams: pack.org.teams,
       people: pack.people.map((p) => ({
@@ -181,6 +212,7 @@ export async function startServer(o: ServerOptions) {
         approval_limit_eur: p.role.approval_limit_eur,
         working_hours: p.working_hours,
         personality: personalityCard(p),
+        profile: describePerson(p, rawPerson(p.id)),
       })),
       events: recent.slice(-1500),
       clock: clock(),
@@ -257,6 +289,22 @@ export async function startServer(o: ServerOptions) {
         const e = await sim.kernel.inject(parsed.data);
         wakeUp();
         return json(200, { event_id: e.id });
+      }
+      if (url.pathname === "/api/save-test" && req.method === "POST") {
+        const b = await readJson(req);
+        const id = String(b.id ?? "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+        if (!id) return json(400, { error: "name the test" });
+        const inputs = savedInputs();
+        if (!inputs.length) return json(400, { error: "nothing to save yet: send an email, offer, news or message first" });
+        const checks = SuccessCheckSchema.array().safeParse(b.success ?? []);
+        if (!checks.success) return json(400, { error: checks.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") });
+        const dir = path.resolve(o.scenariosDir ?? "scenarios");
+        const file = path.join(dir, `${id}.yaml`);
+        if (existsSync(file) && !b.overwrite) return json(409, { error: `a test named ${id} exists` });
+        const scenario: Scenario = { ...o.scenario, id, title: String(b.title ?? id), task: String(b.task ?? o.scenario.task ?? ""), inputs, success: checks.data, file: undefined };
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, scenarioYaml(scenario, file));
+        return json(200, { file: path.relative(process.cwd(), file), inputs: inputs.length });
       }
       if (url.pathname === "/api/reset" && req.method === "POST") {
         await sim.close();

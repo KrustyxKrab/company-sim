@@ -147,3 +147,29 @@ table.grounded.effects td { vertical-align: top; }
 .seg.src-sampled { background: var(--hairline-lo); }
 .seg.src-default { background: var(--color-border); }
 .prompt pre { white-space: pre-wrap; font-family: var(--font-mono); font-size: var(--text-xs); background: var(--color-subtle); padding: var(--space-2); border-radius: var(--radius-sm); }
+
+/* Profile: every field with where it comes from (ui/Profile.tsx). */
+.profile section + section { margin-top: var(--space-4); }
+.profile h3 { margin: var(--space-3) 0 var(--space-1); }
+table.fields td { vertical-align: top; }
+table.fields td.name { width: 38%; white-space: normal; }
+table.fields ul.plain { margin: 0; padding: 0; list-style: none; }
+button.src { background: none; border: 0; padding: 0; font: inherit; font-size: var(--text-xs); }
+.src-evidence { color: var(--color-text); font-weight: var(--weight-medium); }
+.src-prior, .src-hand_written { color: var(--color-text-muted); }
+.src-placeholder { color: var(--color-accent); }
+.why-row td { background: var(--color-subtle); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
+.why p { margin: 0 0 var(--space-1); }
+.seg.fsrc-evidence { background: var(--color-text); }
+.seg.fsrc-prior { background: var(--hairline-edge); }
+.seg.fsrc-hand_written { background: var(--hairline-mid); }
+.seg.fsrc-default { background: var(--color-border); }
+.seg.fsrc-placeholder { background: var(--color-accent); }
+.topbar .company.link { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+table.fields td.right { width: 84px; text-align: right; padding-right: 0; }
+table.fields .src { white-space: normal; text-align: right; line-height: 1.3; }
+.feed-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.save-test { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+.save-test input { flex: 1; min-width: 120px; font: inherit; font-size: var(--text-sm); padding: 4px var(--space-2); border: var(--border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
+.save-test p { flex-basis: 100%; margin: 0; }
+.btn.small { font-size: var(--text-sm); padding: 3px var(--space-2); }

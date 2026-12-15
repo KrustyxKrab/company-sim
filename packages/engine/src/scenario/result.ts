@@ -6,6 +6,7 @@
 // and `signals` turn what happened into concrete "what to change" hints,
 // each with its evidence. Deterministic: the same log gives the same result.
 
+import type { UncertaintyDraw } from "../grounding/uncertainty.ts";
 import type { MessagePayload, ModelCallRecord, RoutingDecidedPayload, RoutingStageRecord, SimEvent } from "../events/types.ts";
 import { agentIdOf, EventTypes } from "../events/types.ts";
 import type { CompanyPack, Person } from "../pack/schema.ts";
@@ -97,6 +98,8 @@ export interface RunResult {
     cost_usd: number;
   };
   checks: CheckResult[];
+  /** Values drawn for this run because we are unsure about them (see grounding/uncertainty.ts). */
+  uncertainty?: { scale: number; draws: UncertaintyDraw[] };
   inputs: InputResult[];
   signals: Signal[];
   usage: { by_purpose: Record<string, { calls: number; cost_usd: number; failed: number }>; by_agent: Record<string, { calls: number; cost_usd: number }> };
@@ -297,6 +300,7 @@ export function buildResult(o: { world: string; events: SimEvent[]; pack: Compan
       cost_usd: Math.round(calls.reduce((a, c) => a + c.cost_usd, 0) * 1e6) / 1e6,
     },
     checks,
+    ...(sp.uncertainty ? { uncertainty: sp.uncertainty as RunResult["uncertainty"] } : {}),
     inputs,
     signals,
     usage: { by_purpose, by_agent },

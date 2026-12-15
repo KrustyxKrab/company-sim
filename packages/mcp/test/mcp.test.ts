@@ -11,7 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, "../../..");
 
 async function connect() {
   const dir = mkdtempSync(path.join(tmpdir(), "mcp-pack-"));
-  cpSync(path.join(ROOT, "packs/container-terminal"), dir, { recursive: true });
+  cpSync(path.join(ROOT, "test/fixtures/container-terminal"), dir, { recursive: true });
   const server = createPackServer(dir, { noiseLibraries: [path.join(ROOT, "examples/noise")] });
   const client = new Client({ name: "test", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -31,9 +31,10 @@ describe("pack MCP server", () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         ...["create_employee", "delete_employee", "get_employee", "list_employees", "list_noise_profiles", "list_teams", "preview_noise", "save_noise_profile", "update_employee", "validate_pack"],
-        ...["list_scenarios", "start_run", "run_status", "pending_turns", "answer_turns", "stop_run", "chat_employee", "get_chat_replies", "read_events", "get_report", "get_result", "compare_runs", "close_world"],
+        ...["list_scenarios", "start_run", "run_status", "pending_turns", "answer_turns", "stop_run", "chat_employee", "get_chat_replies", "read_events", "get_report", "get_result", "compare_runs", "close_world", "start_ensemble", "get_ensemble_result", "save_test"],
         ...["list_companies", "select_company", "create_company", "update_team"],
         ...["setup_status", "create_scenario", "build_ui", "list_prop_kinds", "propose_hosting", "choose_hosting"],
+        ...["set_grounding_policy", "add_evidence", "add_claims", "compile_grounding", "ingest_status", "explain_field", "forget_subject"],
       ].sort(),
     );
     const create = tools.find((t) => t.name === "create_employee")!;

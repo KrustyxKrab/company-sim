@@ -58,28 +58,28 @@ describe("guided setup over MCP", () => {
     expect((await raw("update_team", { id: "leadership", name: "Leadership", lead: "ghost" })).isError).toBe(true);
     status = await call("setup_status");
     expect(status.steps.find((s: { id: string }) => s.id === "personality").detail).toMatch(/2 of 2/);
-    expect(status.next.id).toBe("scenario");
-
-    const written = await call("create_scenario", {
-      id: "acme-first-contact",
-      title: "A prospect asks for an AI audit",
-      task: "Does the inbound request reach the CEO and get an answer?",
-      inputs: [{ at: { day: 0, hour: 9 }, kind: "email", to: ["ceo"], from: "Pia (Nordbank)", title: "AI audit?", body: "Could you audit our AI agent use?" }],
-      success: [{ kind: "reply_to_sender", sender: "Nordbank" }],
-    });
-    expect(readFileSync(path.join(root, written.written), "utf8")).toMatch(/pack: \.\.\/packs\/acme-ai/);
-
-    status = await call("setup_status");
+    // The simulation is open: test something by sending it in, no scenario file needed.
     expect(status.next.id).toBe("first_run");
+    const inputs = [{ at: { day: 0, hour: 9 }, kind: "email", to: ["ceo"], from: "Pia (Nordbank)", title: "AI audit?", body: "Could you audit our AI agent use?" }];
+    expect((await raw("start_run", { models: "offline" })).content[0]!.text).toMatch(/nothing to test/);
+    await call("start_run", { inputs, models: "offline", world: "open-run-1" });
+    for (let i = 0; i < 200 && (await call("run_status", { world: "open-run-1" })).status === "running"; i++) await new Promise((r) => setTimeout(r, 10));
+    expect((await call("get_result", { world: "open-run-1" })).inputs).toHaveLength(1);
+
+    // Worth repeating: save it as a test, replay it by id.
+    const saved = await call("save_test", { world: "open-run-1", id: "acme-first-contact", title: "A prospect asks for an AI audit", success: [{ kind: "reply_to_sender", sender: "Nordbank" }] });
+    expect(readFileSync(path.join(root, saved.saved), "utf8")).toMatch(/pack: \.\.\/packs\/acme-ai/);
+    expect((await call("list_scenarios")).map((x: { id: string }) => x.id)).toContain("acme-first-contact");
     await call("start_run", { scenario: "acme-first-contact", models: "offline", world: "acme-first-contact-run-1" });
     for (let i = 0; i < 200 && (await call("run_status", { world: "acme-first-contact-run-1" })).status === "running"; i++) await new Promise((r) => setTimeout(r, 10));
+    expect((await call("get_result", { world: "acme-first-contact-run-1" })).checks).toHaveLength(1);
 
     // The UI scene is generated from the company's own data.
     status = await call("setup_status");
     expect(status.next.id === "ui" || status.next.id === "hosting").toBe(true);
     expect((await raw("build_ui", { build: false, scene: { theme: { accent: "orange" } } })).isError).toBe(true);
     const ui = await call("build_ui", { build: false, scene: { area: "Consulting", theme: { mode: "dark" } } });
-    expect(ui).toMatchObject({ available: true, serve: "pnpm sim serve scenarios/acme-first-contact.yaml --port 4173" });
+    expect(ui).toMatchObject({ available: true, serve: "pnpm sim serve acme-ai --port 4173" });
     expect(ui.scene).toMatchObject({ area: "Consulting", theme: { mode: "dark" } });
     expect(ui.scene.props.length).toBeGreaterThan(0);
     expect(readFileSync(path.join(root, "packs/acme-ai/company.yaml"), "utf8")).toMatch(/area: Consulting/);
