@@ -38,8 +38,26 @@ export function attr(el: Element, k: string, v: string | number) {
   if (el.getAttribute(k) !== s) el.setAttribute(k, s);
 }
 
+/*
+ * Memo: most of the drawing is still from one frame to the next. Each element
+ * remembers the inputs it was last drawn with; the same inputs under the same
+ * camera skip the geometry and the DOM write. The scene bumps the epoch
+ * whenever the camera moves.
+ */
+let epoch = 0;
+export const bumpEpoch = () => void epoch++;
+const drawn = new WeakMap<object, string>();
+function same(el: object, key: string): boolean {
+  const k = `${epoch}|${key}`;
+  if (drawn.get(el) === k) return true;
+  drawn.set(el, k);
+  return false;
+}
+const q = (n: number) => Math.round(n * 100);
+
 /** A box-shaped solid: a nearly sharp rounded rectangle standing from z0 to z1. */
 export function block(P: Projector, front: Frame["front"], el: Solid, b: Box, z0: number, z1: number, r = 0.4, lip = 0) {
+  if (same(el, `b${q(b[0])},${q(b[1])},${q(b[2])},${q(b[3])},${q(z0)},${q(z1)},${r},${lip}`)) return;
   const ring = rrect(b[0], b[1], b[2], b[3], r, 2);
   const inner = lip > 0 ? rrect(b[0] + lip, b[1] + lip, b[2] - lip, b[3] - lip, Math.max(0.2, r - lip), 2) : null;
   put(el, lip > 0 ? slab(P, front, ring, inner, z0, z1) : prism(P, front, ring, null, z0, z1));
@@ -48,6 +66,7 @@ export function block(P: Projector, front: Frame["front"], el: Solid, b: Box, z0
 /** A round post from z0 to z1. */
 const POST = new Map<number, Sample[]>();
 export function post(P: Projector, front: Frame["front"], el: Solid, x: number, y: number, r: number, z0: number, z1: number) {
+  if (same(el, `p${q(x)},${q(y)},${r},${q(z0)},${q(z1)}`)) return;
   let ring = POST.get(r);
   if (!ring) POST.set(r, (ring = circ(r, 20)));
   put(el, prism(P, front, ring.map((q) => ({ ...q, u: q.u + x, v: q.v + y })), null, z0, z1));

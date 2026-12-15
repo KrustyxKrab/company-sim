@@ -1,28 +1,39 @@
-// Mounts the imperative scene and frames it like a hairline plate: four
-// monospace corners. Top left the area, top right what is under the pointer,
-// bottom left what you can do there, bottom right the live read-out (or the
-// latest thing that happened, which opens its Why).
+// Mounts the imperative scene. Hover shows a small tooltip by the pointer
+// (moved without React, so it costs nothing per frame). Until the user has
+// sent anything, a short guide says what this is and what to do first.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
+import type { Vec2 } from "../iso/iso";
 import { getState, setState, subscribe, useStore } from "../store";
 import type { Read } from "./kit";
 import { createScene } from "./scene";
 
-const IDLE_HINT = "hover a team · click a person · drag to pan · scroll to zoom";
-
 export function Stage() {
   const hello = useStore((s) => s.hello);
-  const caption = useStore((s) => s.caption);
-  const clock = useStore((s) => s.clock);
   const host = useRef<HTMLDivElement>(null);
-  const [read, setRead] = useState<Read | null>(null);
-  const [, tick] = useState(0);
+  const tip = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     if (!hello || !host.current) return;
+    const show = (r: Read | null, at: Vec2 | null) => {
+      const el = tip.current;
+      if (!el) return;
+      if (!r || !at) {
+        el.hidden = true;
+        return;
+      }
+      el.hidden = false;
+      el.querySelector(".n")!.textContent = r.name;
+      el.querySelector(".r")!.textContent = r.read;
+      el.querySelector(".h")!.textContent = r.hint;
+      const w = host.current!.clientWidth;
+      const flip = at[0] > w - 260;
+      el.style.transform = `translate(${Math.round(flip ? at[0] - 14 - el.offsetWidth : at[0] + 14)}px, ${Math.round(at[1] + 14)}px)`;
+    };
     const scene = createScene(host.current, hello, {
-      onHover: setRead,
-      onSelect: (id) => setState({ selected: id, focusEvent: null }),
+      onHover: show,
+      onSelect: (id) => setState(id ? { selected: id, focusEvent: null, composer: { mode: "message", to: [id] } } : { selected: null }),
+      onGate: () => setState({ composer: { mode: "email", to: getState().composer.to } }),
     });
     let lastSeq = getState().events.at(-1)?.seq ?? -1;
     scene.update(getState());
@@ -40,32 +51,28 @@ export function Stage() {
     };
   }, [hello]);
 
-  // the caption fades after a while: re-render once a second to drop it
-  useEffect(() => {
-    const t = setInterval(() => tick((x) => x + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  if (!hello) return <div className="plate" />;
-  const fresh = caption && performance.now() - caption.at < 12000 ? caption : null;
   return (
     <div className="plate">
       <div className="scene" ref={host} />
-      <div className="corner tl">
-        <span className="area">{hello.scene.area}</span>
-        <span className="sub">{hello.company.name}</span>
+      <div className="tip" ref={tip} hidden>
+        <div className="n" />
+        <div className="r" />
+        <div className="h" />
       </div>
-      <div className="corner tr">{read?.name ?? `${hello.teams.length} teams · ${hello.people.length} people`}</div>
-      <div className="corner bl">{read?.hint ?? IDLE_HINT}</div>
-      {read ? (
-        <div className="corner br">{read.read}</div>
-      ) : fresh ? (
-        <button className="corner br live" onClick={() => setState({ focusEvent: fresh.eventId, selected: null })} title="Why did this happen?">
-          {fresh.text}
-        </button>
-      ) : (
-        <div className="corner br">{clock?.label ?? ""}</div>
-      )}
+      <Legend />
+    </div>
+  );
+}
+
+/** What the shapes mean, in one line, bottom left. */
+function Legend() {
+  return (
+    <div className="legend">
+      <span>Taller block: busier team</span>
+      <span>Raised figure: working on something</span>
+      <span>
+        <i className="swatch" /> Orange: caused by you
+      </span>
     </div>
   );
 }
