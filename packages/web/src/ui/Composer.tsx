@@ -26,6 +26,13 @@ export function Composer() {
   }, [to.join(","), mode]);
 
   if (!hello) return null;
+  if (hello.watch) {
+    return (
+      <div className="composer watching" role="status">
+        <span className="muted small">Watching {hello.watch.world}. This page only follows the run; inputs go in through whatever drives it.</span>
+      </div>
+    );
+  }
   const set = (patch: Partial<{ mode: ComposeMode; to: string[] }>) => setState({ composer: { mode, to, ...patch } });
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
 

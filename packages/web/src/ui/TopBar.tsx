@@ -6,7 +6,8 @@ const SPEEDS = [
   { v: 60, label: "Fast" },
 ];
 
-function status(c: { playing: boolean; idle: boolean; stopReason: string | null }): { text: string; tone: "" | "danger" } {
+function status(c: { playing: boolean; idle: boolean; stopReason: string | null }, watching: boolean): { text: string; tone: "" | "danger" } {
+  if (watching) return c.stopReason ? { text: `Run ended: ${c.stopReason}`, tone: "" } : { text: "Watching: follows the run as it is written", tone: "" };
   if (c.stopReason) return { text: `Stopped: ${c.stopReason.replace(/^budget: /, "budget reached, ")}`, tone: "danger" };
   if (c.idle) return { text: "Waiting for you: nobody has anything left to do", tone: "" };
   return { text: c.playing ? "Running" : "Paused", tone: "" };
@@ -36,7 +37,8 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
       </header>
     );
   }
-  const st = status(clock);
+  const watching = !!hello.watch;
+  const st = status(clock, watching);
   const running = clock.playing && !clock.idle && !clock.stopReason;
   return (
     <header className="topbar">
@@ -48,21 +50,25 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
       </div>
 
       <div className="controls">
-        <button
-          className="btn primary play"
-          onClick={() => api.control({ playing: !clock.playing })}
-          disabled={!!clock.stopReason}
-          aria-label={running ? "Pause" : "Play"}
-        >
-          {running ? "Pause" : "Play"}
-        </button>
-        <div className="segmented" role="group" aria-label="Speed">
-          {SPEEDS.map((s) => (
-            <button key={s.v} aria-pressed={clock.speed === s.v} onClick={() => api.control({ speed: s.v })} title={`${s.v} simulated minutes per second`}>
-              {s.label}
+        {!watching && (
+          <>
+            <button
+              className="btn primary play"
+              onClick={() => api.control({ playing: !clock.playing })}
+              disabled={!!clock.stopReason}
+              aria-label={running ? "Pause" : "Play"}
+            >
+              {running ? "Pause" : "Play"}
             </button>
-          ))}
-        </div>
+            <div className="segmented" role="group" aria-label="Speed">
+              {SPEEDS.map((s) => (
+                <button key={s.v} aria-pressed={clock.speed === s.v} onClick={() => api.control({ speed: s.v })} title={`${s.v} simulated minutes per second`}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="clock" aria-label="Simulated time">
           <span>{dayOf(clock.now)}</span>
           <span className="time">{timeOf(clock.now).slice(4)}</span>

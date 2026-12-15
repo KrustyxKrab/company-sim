@@ -30,6 +30,7 @@ export * from "./agent/context.ts";
 export * from "./world/clock.ts";
 export * from "./world/projections.ts";
 export * from "./world/kernel.ts";
+export * from "./world/watch.ts";
 export * from "./scenario/manifest.ts";
 export * from "./scenario/report.ts";
 export * from "./scenario/result.ts";

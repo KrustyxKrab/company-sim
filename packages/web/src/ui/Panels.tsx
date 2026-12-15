@@ -22,7 +22,7 @@ export function StartGuide() {
   const hello = useStore((s) => s.hello);
   const started = useStore((s) => s.started);
   const clock = useStore((s) => s.clock);
-  if (!hello || started) return null;
+  if (!hello || started || hello.watch) return null;
   const lead = hello.people.find((p) => !p.reports_to) ?? hello.people[0];
   return (
     <aside className="guide" aria-label="Getting started">
@@ -67,7 +67,7 @@ export function Feed() {
         <h2>What happened</h2>
         {orange.size > 0 && <SaveTest />}
       </div>
-      {items.length === 0 && <p className="muted">Nothing yet. Press Play to let the day run, or send something below the map.</p>}
+      {items.length === 0 && <p className="muted">{hello?.watch ? "Nothing in the log yet. New events appear as the run goes." : "Nothing yet. Press Play to let the day run, or send something below the map."}</p>}
       <ol className="feed">
         {items.map((e) => {
           const day = dayOf(e.ts_sim);

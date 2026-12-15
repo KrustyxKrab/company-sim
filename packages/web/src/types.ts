@@ -89,6 +89,8 @@ export interface Clock {
 export interface Hello {
   world: string;
   offline: boolean;
+  /** Watch mode: the page follows a world another process drives and cannot send anything in. */
+  watch?: { world: string } | null;
   scenario: { id: string; title: string; task: string };
   company: { id: string; name: string; summary: string; language: string; profile: SectionView[] };
   /** The scene the engine derived from the pack (engine/src/scene/derive.ts). */

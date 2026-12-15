@@ -138,7 +138,8 @@ export function describe(e: SimEvent): string | null {
   const p = e.payload;
   switch (e.type) {
     case "input.injected": {
-      const from = p.external_sender && p.external_sender !== "user" ? p.external_sender : "You";
+      // sent in under a colleague's name: show that colleague
+      const from = p.sender_agent ? personName(p.sender_agent) : p.external_sender && p.external_sender !== "user" ? p.external_sender : "You";
       const to = e.audience.length ? e.audience.map(personName).join(", ") : "the whole company";
       return `${from} → ${to}: ${p.title ?? p.kind}`;
     }
@@ -188,7 +189,8 @@ function ingest(e: SimEvent, s: State, live: boolean) {
     }
   }
   if (live && (e.type === "input.injected" || e.type === "user.chat")) {
-    if (e.audience.length) for (const to of e.audience) s.parcels.push({ id: `${e.id}:${to}`, from: EXTERNAL, to, start: now, duration: 1600, orange: true, eventId: e.id });
+    const from = typeof e.payload.sender_agent === "string" ? e.payload.sender_agent : EXTERNAL;
+    if (e.audience.length) for (const to of e.audience) s.parcels.push({ id: `${e.id}:${to}`, from, to, start: now, duration: 1600, orange: true, eventId: e.id });
     else s.fronts.push({ id: e.id, start: now, orange: true, title: String(e.payload.title ?? e.payload.kind) });
   }
   if (live && e.type === "routing.decided") {
