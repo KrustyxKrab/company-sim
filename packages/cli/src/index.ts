@@ -181,7 +181,7 @@ async function main() {
       return b ? chat(a, b) : chat(undefined, a);
     case "serve": {
       const staticDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
-      await startServer({
+      const srv = await startServer({
         scenario: resolveTarget(a),
         scenariosDir: path.resolve("scenarios"),
         port: Number(opt("port") ?? 4173),
@@ -190,6 +190,15 @@ async function main() {
         runtime: opt("runtime") as "inproc" | "worker" | undefined,
         staticDir,
       });
+      // Ctrl+C ends the run cleanly so it gets report.md and result.json.
+      let closing = false;
+      for (const sig of ["SIGINT", "SIGTERM"] as const) {
+        process.on(sig, () => {
+          if (closing) process.exit(1);
+          closing = true;
+          srv.close().finally(() => process.exit(0));
+        });
+      }
       return;
     }
     case "init":
