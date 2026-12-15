@@ -244,18 +244,14 @@ export async function startServer(o: ServerOptions) {
     }
     busy = true;
     try {
-      if (skipQuiet && sim.kernel.isIdle()) {
-        // Nothing left to react to: wait for the user instead of fast-forwarding for months.
-        playing = false;
-        idle = true;
-      } else {
-        let target = sim.kernel.now + speed * dt;
-        // Fast-forward: jump over stretches where nobody has anything to react to.
-        const live = sim.kernel.nextLiveAt();
-        if (skipQuiet && (live === null || live > target + 60)) target = Math.max(target, Math.min(live ?? target + 120, sim.kernel.now + 240));
-        stopReason = await sim.kernel.runUntil(target);
-        if (stopReason) await endRun(stopReason);
-      }
+      // The world never waits for anyone: when it is quiet, time simply keeps passing.
+      idle = sim.kernel.isIdle();
+      let target = sim.kernel.now + speed * dt;
+      // Fast-forward over short lulls before the next thing that is already scheduled.
+      const live = sim.kernel.nextLiveAt();
+      if (skipQuiet && live !== null && live > target + 60) target = Math.max(target, Math.min(live, sim.kernel.now + 240));
+      stopReason = await sim.kernel.runUntil(target);
+      if (stopReason) await endRun(stopReason);
     } catch (err) {
       log(`! tick failed: ${(err as Error).message}`);
       playing = false;

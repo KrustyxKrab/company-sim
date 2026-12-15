@@ -1,5 +1,5 @@
-// The company as one hairline figure. Line art on a plate, painted back to
-// front, no lights or textures: state reads as shape and motion.
+// The company as one hairline figure. Line art on an isometric grid, painted
+// back to front, no lights or textures: state reads as shape and motion.
 //
 //   terrace height  = workload (wakes today against budget)
 //   hover a terrace = it opens into layers: people, load, mood, open threads
@@ -15,14 +15,19 @@ import { Cam, fit, hull, proj, facing, type Camera, type Vec2, type Vec3 } from 
 import { spring, stepS, tdone, tset, tval, tween, type Spring, type Tween } from "../iso/motion";
 import { disposer, mk, register } from "../iso/stage";
 import { inject } from "../iso/styles";
-import { EXTERNAL, type State } from "../store";
+import { EXTERNAL, firstName, type State } from "../store";
 import type { Hello, PersonInfo, SimEvent } from "../types";
 import { attr, ball, block, bumpEpoch, cls, flat, line, post, propKind, setText, solid, text, toWorld, type Box, type Frame, type Placement, type Prop, type Read, type Solid } from "./kit";
-import { buildLayout } from "./layout";
+import { buildLayout, SEAT } from "./layout";
 import "./props";
 
 const U = 10; // world units per layout unit
 const PLATE = 3;
+/** Screen pixels kept free at the bottom for the floating composer. */
+const COMPOSER_INSET = 200;
+/** "Dr. Karin Albers" → "Karin": the name a colleague would use. */
+const initials = (name: string) => short(name)[0]! + (name.split(" ").at(-1)?.[0] ?? "");
+const short = (name: string) => name.replace(/^(Dr\.|Prof\.)\s+/g, "").split(" ")[0]!;
 
 export interface SceneCallbacks {
   /** What is under the pointer, and where (stage pixels), for the tooltip. */
@@ -34,6 +39,8 @@ export interface SceneCallbacks {
 
 export interface SceneHandle {
   update(s: State): void;
+  /** Zoom around the middle; 0 resets to fit. */
+  zoom(factor: number): void;
   event(e: SimEvent): void;
   destroy(): void;
 }
@@ -49,6 +56,7 @@ interface PersonFig {
   head: SVGEllipseElement;
   dots: SVGEllipseElement[];
   name: SVGTextElement;
+  bubble: HTMLDivElement;
   lift: Spring;
   at: Vec2;
 }
@@ -92,9 +100,22 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
   let state: State | null = null;
   const layout = buildLayout(hello.teams, hello.people);
 
-  /* ---------- the plate and its layers ---------- */
-  const lPlate = mk("g", {}, svg);
-  const plate = solid(lPlate);
+  /* ---------- the ground: an isometric line grid that fades out, no plate ---------- */
+  const defs = mk("defs", {}, svg);
+  const fade = mk("radialGradient", { id: "world-fade" }, defs);
+  mk("stop", { offset: "0.55", "stop-color": "#fff", "stop-opacity": "1" }, fade);
+  mk("stop", { offset: "1", "stop-color": "#fff", "stop-opacity": "0" }, fade);
+  const mask = mk("mask", { id: "world-mask", maskUnits: "userSpaceOnUse" }, defs);
+  const maskRect = mk("rect", { fill: "url(#world-fade)" }, mask);
+  const lPlate = mk("g", { class: "grid", mask: "url(#world-mask)" }, svg);
+  const gridMinor = mk("path", { class: "nf grid-minor" }, lPlate);
+  const gridMajor = mk("path", { class: "nf grid-major" }, lPlate);
+  let gridEpoch = -1;
+  // what each person is doing, as small cards above their heads (HTML, so text wraps and stays crisp)
+  const bubbles = document.createElement("div");
+  bubbles.className = "bubbles";
+  stage.appendChild(bubbles);
+  bag.add(() => bubbles.remove());
   const lPaths = mk("g", {}, svg);
   const lFront = mk("g", {}, svg);
   const lThings = mk("g", {}, svg);
@@ -126,7 +147,8 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
         body: solid(pg),
         head: mk("ellipse", {}, pg),
         dots: [0, 1, 2].map(() => mk("ellipse", { class: "dot" }, pg)),
-        name: text(lLabels, "lbl name"),
+        name: text(pg, "lbl name"),
+        bubble: Object.assign(bubbles.appendChild(document.createElement("div")), { className: "bubble", hidden: true }),
         lift: spring(0, { k: 140, c: 16 }),
         at: [0, 0],
       };
@@ -142,7 +164,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
 
   /* ---------- props from the pack, beside their team ---------- */
   const props: PropFig[] = [];
-  for (const spec of hello.scene?.props ?? []) {
+  for (const spec of [] as NonNullable<Hello["scene"]>["props"]) { // ponytail: pack props (crane, stack…) are off; the world shows only people and teams
     const kind = propKind(spec.kind);
     if (!kind) continue;
     const t = (spec.near && terraces.find((x) => x.id === spec.near)) || terraces[0]!;
@@ -173,10 +195,14 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     props.push({ prop: kind.make(g, at, spec), g, reacts: new Set(spec.reacts_to), near: spec.near });
   }
 
-  /* ---------- the gate to the outside world ---------- */
+  /* ---------- the door to the outside world: a wall with a real door in it ---------- */
   const gateAt: Vec2 = [layout.gate.x * U, layout.gate.z * U];
   const gateG = mk("g", {}, lThings);
-  const gate = { posts: [solid(gateG), solid(gateG)], lintel: solid(gateG), label: text(lLabels, "lbl") };
+  // painted back to front: the leaf (it swings out, away from the company), the far wall, the lintel, the near wall
+  const gate = { leaf: solid(gateG), walls: [solid(gateG), solid(gateG)], lintel: solid(gateG), knob: mk("ellipse", { class: "dot" }, gateG), label: text(lLabels, "lbl") };
+  const DOOR_H = 16, WALL_H = 20, DOOR_W = 5.5, WALL_W = 14;
+  /** The door's footprint, for hit tests and label placement. */
+  const doorBox = (): Box => [gateAt[0] - 1, gateAt[1] - WALL_W, gateAt[0] + 1, gateAt[1] + WALL_W];
 
   /* ---------- the plate's extent ---------- */
   const boxes = [...terraces.map((t) => t.box), ...props.map((p) => p.prop.box), [gateAt[0] - 6, gateAt[1] - 6, gateAt[0] + 6, gateAt[1] + 6] as Box];
@@ -203,8 +229,9 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     const Pp = proj(C), xs = pts.map((p) => Pp(...p));
     const bw = Math.max(...xs.map((q) => q[0])) - Math.min(...xs.map((q) => q[0]));
     const bh = Math.max(...xs.map((q) => q[1])) - Math.min(...xs.map((q) => q[1]));
-    C.S = Math.min((W - 48) / bw, (H - 48) / bh) * zoom;
-    fit(C, pts, W / 2 + pan[0], H / 2 + pan[1]);
+    const h = Math.max(120, H - COMPOSER_INSET);
+    C.S = Math.min((W - 120) / bw, (h - 48) / bh) * zoom; // side room for team names
+    fit(C, pts, W / 2 + 40 + pan[0], h / 2 + pan[1]); // ponytail: nudged right, the gate and its long labels sit on the left
     P = proj(C);
     front = facing(C);
     bumpEpoch();
@@ -241,7 +268,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
   }
 
   const seatTop = (id: string): Vec3 => {
-    if (id === EXTERNAL) return [gateAt[0], gateAt[1], 14];
+    if (id === EXTERNAL) return [gateAt[0] - 6, gateAt[1], 8];
     const p = persons.get(id);
     if (!p) return [0, 0, 10];
     const t = terraces.find((x) => x.people.includes(p))!;
@@ -266,8 +293,26 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
       const a = state?.activity[t.id];
       const live = state?.people[t.id];
       const now = performance.now();
-      const doing = live?.absent ? `away (${live.absent})` : a && a.until > now ? (a.kind === "act" ? "working on something" : "reading something") : "at their desk";
-      return { name: p.info.name, hint: "Click to talk to them", read: `${p.info.title}, ${doing}` };
+      const busy = !!a && a.until > now;
+      const last = state?.doing[t.id];
+      const doing = live?.absent
+        ? `Away: ${live.absent}`
+        : busy && a!.text
+          ? a!.text
+          : busy
+            ? a!.kind === "act" ? "Working on something right now" : "Glancing at something new"
+            : last
+              ? `Last: ${last.text}`
+              : "At their desk, nothing on their plate";
+      const team = hello.teams.find((x) => x.id === p.info.team)?.name;
+      const mood = live ? (live.mood > 0.66 ? "good mood" : live.mood < 0.33 ? "low mood" : "steady mood") : "";
+      return {
+        name: p.info.name,
+        read: [p.info.title, team, mood].filter(Boolean).join(" · "),
+        doing,
+        tone: busy ? (a!.orange ? "acc" : "busy") : "",
+        hint: `Click to chat with ${short(p.info.name)}`,
+      };
     }
     if (t.kind === "terrace") {
       const tr = terraces.find((x) => x.id === t.id)!;
@@ -307,10 +352,13 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
 
   function hit(q: Vec2): Target {
     // people first: they are small and sit on top
-    let best: Target = null, bd = 10;
+    let best: Target = null, bd = Math.max(16, C.S * 9);
     for (const p of persons.values()) {
       if (p.g.style.opacity === "0") continue;
-      const d = Math.hypot(q[0] - p.at[0], q[1] - p.at[1]);
+      // distance to the segment from the name (below) to the head (above)
+      const top = p.at[1] - 14, bottom = p.at[1] + 16;
+      const dy = q[1] < top ? top - q[1] : q[1] > bottom ? q[1] - bottom : 0;
+      const d = Math.hypot(q[0] - p.at[0], dy);
       if (d < bd) { bd = d; best = { kind: "person", id: p.info.id }; }
     }
     if (best) return best;
@@ -405,6 +453,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
   });
 
   function setHover(t: Target) {
+    stage.style.cursor = t ? "pointer" : "";
     const now = performance.now();
     const prev = hover;
     hover = t;
@@ -429,7 +478,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     for (const t of terraces) solids.push(rectOf(hullOf(t.box, 0, 34)));
     for (const p of props) solids.push(rectOf(hullOf(p.prop.box, 0, p.prop.height)));
     const [gx, gy] = gateAt;
-    solids.push(rectOf(hullOf([gx - 2, gy - 7, gx + 2, gy + 7], 0, 14)));
+    solids.push(rectOf(hullOf(doorBox(), 0, WALL_H)));
     const taken: Rect[] = [];
     const place = (el: SVGTextElement, name: string, box: Box, own: number) => {
       const [x0, y0, x1, y1] = box;
@@ -454,7 +503,36 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
       setText(el, name, best.at, best.anchor);
     };
     terraces.forEach((t, i) => place(t.label, t.name, t.box, i));
-    place(gate.label, "Outside world", [gx - 2, gy - 7, gx + 2, gy + 7], solids.length - 1);
+    place(gate.label, "Outside world", doorBox(), solids.length - 1);
+  }
+
+  /* ---------- the grid ---------- */
+  function drawGrid() {
+    gridEpoch = cameraEpoch;
+    const step = Number(getComputedStyle(stage).getPropertyValue("--world-grid-step")) || 10;
+    const pad = 6 * step;
+    const x0 = Math.floor((ext[0] - pad) / step) * step, x1 = Math.ceil((ext[2] + pad) / step) * step;
+    const y0 = Math.floor((ext[1] - pad) / step) * step, y1 = Math.ceil((ext[3] + pad) / step) * step;
+    let minor = "", major = "";
+    const seg = (a: Vec2, b: Vec2) => `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
+    for (let x = x0; x <= x1; x += step) {
+      const d = seg(P(x, y0, 0), P(x, y1, 0));
+      if (Math.round(x / step) % 5 === 0) major += d; else minor += d;
+    }
+    for (let y = y0; y <= y1; y += step) {
+      const d = seg(P(x0, y, 0), P(x1, y, 0));
+      if (Math.round(y / step) % 5 === 0) major += d; else minor += d;
+    }
+    attr(gridMinor, "d", minor);
+    attr(gridMajor, "d", major);
+    // the fade: an ellipse around the company, gone by the grid's edge
+    const corners = [P(x0, y0, 0), P(x1, y0, 0), P(x0, y1, 0), P(x1, y1, 0)];
+    const xs = corners.map((q) => q[0]), ys = corners.map((q) => q[1]);
+    const bx = Math.min(...xs), by = Math.min(...ys);
+    attr(maskRect, "x", bx);
+    attr(maskRect, "y", by);
+    attr(maskRect, "width", Math.max(...xs) - bx);
+    attr(maskRect, "height", Math.max(...ys) - by);
   }
 
   /* ---------- drawing ---------- */
@@ -462,7 +540,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     const s = stats(tr);
     let moving = false;
     if (tr.h.x === 3 && !state) tr.h.x = 3;
-    const target = 3 + s.load * 16;
+    const target = 2 + s.load * 9;
     if (Math.abs(target - (tr.h as Spring & { goal?: number }).x) > 0.01 || tr.h.v !== 0) {
       // spring towards the target: stepS settles at 0, so step the offset
       const off = { ...tr.h, x: tr.h.x - target };
@@ -496,6 +574,8 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
 
     // people, faded out while the layers are open (their dots are on the people layer)
     const now = f.now;
+    // first names when neighbours are far enough apart on screen, initials when zoomed out
+    const roomy = f.C.S * SEAT * U * 0.71 > 44;
     const sorted = tr.sorted ?? (tr.sorted = [...tr.people].sort((a, b) => nearness(a.x, a.y) - nearness(b.x, b.y)));
     for (const p of sorted) {
       const live = state?.people[p.info.id];
@@ -534,8 +614,24 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
         d.style.opacity = String(0.35 + 0.65 * Math.max(0, Math.sin(now / 220 - j * 0.9)));
         cls(d, act!.orange ? "dot acc" : "dot");
       });
-      p.name.style.display = selected ? "" : "none";
-      if (selected) setText(p.name, p.info.name, [p.at[0], f.P(p.x, p.y, h)[1] + 12], "middle");
+      // everyone has a name: first name normally, full name when picked or pointed at
+      p.name.style.display = open > 0.3 ? "none" : "";
+      p.name.style.opacity = away ? "0.5" : "1";
+      setText(p.name, selected || hovered ? p.info.name : roomy ? short(p.info.name) : initials(p.info.name), [p.at[0], f.P(p.x, p.y, h)[1] + 11], "middle");
+      cls(p.name, selected || hovered ? "lbl name on" : "lbl name");
+      // the card above their head: only while they work on something, or when you picked them
+      const said = acting && act!.text ? act!.text : acting ? state?.doing[p.info.id]?.text ?? "working…" : selected ? state?.doing[p.info.id]?.text ?? "" : "";
+      const showBubble = !!said && open < 0.3;
+      if (p.bubble.hidden === showBubble) p.bubble.hidden = !showBubble;
+      if (showBubble) {
+        const label = acting ? "" : "Last: ";
+        if (p.bubble.dataset.t !== label + said) {
+          p.bubble.dataset.t = label + said;
+          p.bubble.textContent = label + said;
+        }
+        p.bubble.classList.toggle("acc", !!act?.orange && acting);
+        p.bubble.style.transform = `translate(${Math.round(hq[0])}px, ${Math.round(hq[1] - 8)}px) translate(-50%, -100%)`;
+      }
     }
     return moving;
   }
@@ -586,8 +682,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     let moving = false;
     const sel = state.selected;
 
-    // plate
-    block(P, front, plate, ext, -PLATE, 0, 6, 2.2);
+    if (gridEpoch !== cameraEpoch) drawGrid();
 
     // traffic paths
     for (const [k, n] of Object.entries(state.traffic)) {
@@ -617,14 +712,21 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
     for (const t of terraces) moving = drawTerrace(t, f, sel) || moving;
     for (const p of props) moving = p.prop.draw(f) || moving;
 
-    // gate: two posts and a lintel, at the edge of the plate
+    // the door: open while a message goes in or out, shut otherwise
     const [gx, gy] = gateAt;
-    post(P, front, gate.posts[0]!, gx, gy - 5, 1, 0, 12);
-    post(P, front, gate.posts[1]!, gx, gy + 5, 1, 0, 12);
-    block(P, front, gate.lintel, [gx - 1.2, gy - 6.2, gx + 1.2, gy + 6.2], 12, 14, 0.4);
+    const through = state.parcels.some((p) => (p.from === EXTERNAL || p.to === EXTERNAL) && now - p.start < p.duration);
+    block(P, front, gate.walls[0]!, [gx - 1, gy - WALL_W, gx + 1, gy - DOOR_W], 0, WALL_H, 0.3);
+    block(P, front, gate.lintel, [gx - 1, gy - DOOR_W, gx + 1, gy + DOOR_W], DOOR_H, WALL_H, 0.3);
+    block(P, front, gate.walls[1]!, [gx - 1, gy + DOOR_W, gx + 1, gy + WALL_W], 0, WALL_H, 0.3);
+    // the leaf hinges at the far jamb: shut it fills the doorway, open it stands out at a right angle
+    const leaf: Box = through ? [gx - 1 - DOOR_W * 2 + 0.6, gy - DOOR_W, gx - 1, gy - DOOR_W + 0.6] : [gx - 0.3, gy - DOOR_W, gx + 0.3, gy + DOOR_W];
+    block(P, front, gate.leaf, leaf, 0, DOOR_H - 0.3, 0.2);
+    const knobAt = through ? P(gx - 1 - DOOR_W * 2 + 2, gy - DOOR_W + 0.3, 8) : P(gx + 0.3, gy + DOOR_W - 1.6, 8);
+    ball(gate.knob, C, knobAt, 0.6);
+    if (through) moving = true;
     if (labelEpoch !== cameraEpoch) placeLabels();
     const gateHot = hover?.kind === "gate";
-    for (const s of [...gate.posts, gate.lintel]) cls(s.sil, gateHot ? "sil hi" : "sil");
+    for (const s of [...gate.walls, gate.lintel, gate.leaf]) cls(s.sil, gateHot || through ? "sil hi" : "sil");
 
     // hit shapes, nearest first
     order.length = 0;
@@ -645,7 +747,7 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
       } else if (kind === "prop") {
         const p = props[Number(id)]!;
         shapes.set(t.id, hullOf(p.prop.box, 0, p.prop.height));
-      } else shapes.set(t.id, hullOf([gx - 2, gy - 7, gx + 2, gy + 7], 0, 14));
+      } else shapes.set(t.id, hullOf(doorBox(), 0, WALL_H));
       order.push(t.id);
     }
 
@@ -695,6 +797,17 @@ export function createScene(stage: HTMLElement, hello: Hello, cb: SceneCallbacks
   return {
     update(s) {
       state = s;
+      loop.wake();
+    },
+    zoom(k) {
+      if (k === 0) {
+        zoom = 1;
+        pan = [0, 0];
+      } else {
+        zoom = Math.min(3.5, Math.max(0.6, zoom * k));
+        pan = [pan[0] * k, pan[1] * k];
+      }
+      frame();
       loop.wake();
     },
     event(e) {

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { agentOf, api, COMPANY, dayOf, describe, EXTERNAL, personName, setState, timeOf, useStore } from "../store";
+import { agentOf, api, COMPANY, dayOf, describe, EXTERNAL, firstName, personName, setState, timeOf, useStore } from "../store";
 import type { RoutingStage, SimEvent } from "../types";
 import { Personality } from "./Personality";
 import { Profile } from "./Profile";
 
-const FEED_TYPES = new Set(["input.injected", "user.chat", "message.sent", "agent.woke", "state.patched", "state.conflict", "agent.ignored", "agent.blocked", "context.requested", "profile.change_proposed", "run.degraded"]);
+const FEED_TYPES = new Set(["agent.thought", "input.injected", "user.chat", "message.sent", "agent.woke", "state.patched", "state.conflict", "agent.ignored", "agent.blocked", "context.requested", "profile.change_proposed", "run.degraded"]);
 
 function Back({ onClick, label }: { onClick: () => void; label: string }) {
   return (
@@ -17,33 +17,30 @@ function Back({ onClick, label }: { onClick: () => void; label: string }) {
   );
 }
 
-/** Until the user has sent anything: what this is and what to do first. */
+/** Until dismissed: what this is. The world runs without it. */
 export function StartGuide() {
   const hello = useStore((s) => s.hello);
   const started = useStore((s) => s.started);
-  const clock = useStore((s) => s.clock);
   if (!hello || started) return null;
   const lead = hello.people.find((p) => !p.reports_to) ?? hello.people[0];
   return (
     <aside className="guide" aria-label="Getting started">
       <h2>{hello.company.name}, simulated</h2>
       <p>
-        Each figure is one employee, standing on their team. They read what reaches them and decide on their own whether to act. Nobody is scripted.
+        Each figure is one employee, standing on their team. The company runs on its own: people read what reaches them and decide whether to act. Nobody is scripted, and nothing waits for you.
       </p>
-      {hello.scenario.task && <p className="task">This run asks: {hello.scenario.task}</p>}
       <ol>
-        <li>{clock?.playing ? "The day is running. Watch who picks things up." : "Press Play to let the day run."}</li>
+        <li>Watch: hover anyone to see what they are doing.</li>
         <li>
-          <button className="link" onClick={() => setState({ composer: { mode: "message", to: lead ? [lead.id] : [] }, selected: lead?.id ?? null, focusEvent: null })}>
-            Talk to {lead?.name ?? "someone"}
-          </button>{" "}
-          or click any figure.
-        </li>
-        <li>
+          Optional: inject something to test it.{" "}
           <button className="link" onClick={() => setState({ composer: { mode: "email", to: [] } })}>
-            Send an email from outside
-          </button>{" "}
-          and see who notices it.
+            An email from outside
+          </button>
+          ,{" "}
+          <button className="link" onClick={() => setState({ composer: { mode: "message", to: lead ? [lead.id] : [] }, selected: lead?.id ?? null, focusEvent: null })}>
+            a message to {lead ? firstName(lead.name) : "someone"}
+          </button>
+          , or news. Its effects are traced in orange.
         </li>
       </ol>
       <button className="btn quiet" onClick={() => setState({ started: true })}>
@@ -67,7 +64,7 @@ export function Feed() {
         <h2>What happened</h2>
         {orange.size > 0 && <SaveTest />}
       </div>
-      {items.length === 0 && <p className="muted">Nothing yet. Press Play to let the day run, or send something below the map.</p>}
+      {items.length === 0 && <p className="muted">Nothing yet. The day is starting.</p>}
       <ol className="feed">
         {items.map((e) => {
           const day = dayOf(e.ts_sim);
@@ -80,7 +77,6 @@ export function Feed() {
                 <span className="t">{timeOf(e.ts_sim).slice(4)}</span>
                 <span className="what">
                   {describe(e)}
-                  {orange.has(e.id) && <span className="yours">from you</span>}
                 </span>
               </button>
             </li>
@@ -236,11 +232,13 @@ function Level({ label, v }: { label: string; v: number }) {
   );
 }
 
+/** A person's own process, shown in their timeline next to what they say: always visible. */
+const PROCESS = new Set(["agent.thought", "agent.woke", "agent.ignored", "agent.blocked", "state.patched", "context.requested", "profile.change_proposed"]);
+
 export function Person({ id }: { id: string }) {
   const hello = useStore((s) => s.hello);
   const live = useStore((s) => s.people[id]);
   const events = useStore((s) => s.events);
-  const showThoughts = useStore((s) => s.showThoughts);
   const [tab, setTab] = useState<"talk" | "profile" | "personality">("talk");
   const scroller = useRef<HTMLDivElement>(null);
   const p = hello?.people.find((x) => x.id === id);
@@ -252,9 +250,9 @@ export function Person({ id }: { id: string }) {
           (e.type === "user.chat" && e.audience.includes(id)) ||
           (e.type === "message.sent" && (agentOf(e.source) === id || (e.payload.to as string[]).includes(id))) ||
           (e.type === "input.injected" && e.audience.includes(id)) ||
-          (showThoughts && e.type === "agent.thought" && agentOf(e.source) === id),
+          (PROCESS.has(e.type) && agentOf(e.source) === id),
       ),
-    [events, id, showThoughts],
+    [events, id],
   );
   const waiting = useMemo(() => {
     const lastMine = [...convo].reverse().find((e) => e.type === "user.chat");
@@ -269,19 +267,19 @@ export function Person({ id }: { id: string }) {
   }, [id]);
 
   if (!p) return null;
-  const first = p.name.split(" ")[0];
+  const first = firstName(p.name);
   const line = (e: SimEvent) => {
     const mine = e.type === "user.chat";
-    const thought = e.type === "agent.thought";
+    const thought = PROCESS.has(e.type);
     const to = e.type === "message.sent" ? (e.payload.to as string[]).map((t) => (t === "external:user" ? "you" : t.startsWith("external:") ? t.slice(9) : personName(t))).join(", ") : "";
     const from = mine ? "You" : e.type === "input.injected" ? e.payload.external_sender ?? "Someone" : personName(agentOf(e.source));
     return (
       <li key={e.id} className={`msg ${mine ? "mine" : ""} ${thought ? "thought" : ""}`}>
         <button onClick={() => setState({ focusEvent: e.id })}>
           <span className="meta">
-            {thought ? `${first} thinks` : `${from}${to ? ` to ${to}` : ""}`}, {timeOf(e.ts_sim)}
+            {e.type === "agent.thought" ? `${first} thinks` : thought ? `${first}` : `${from}${to ? ` to ${to}` : ""}`}, {timeOf(e.ts_sim)}
           </span>
-          <span className="text">{String(e.payload.subject ? `${e.payload.subject}\n\n` : "") + String(e.payload.body ?? e.payload.thought ?? e.payload.title ?? "")}</span>
+          <span className="text">{thought && e.type !== "agent.thought" ? (describe(e) ?? e.type).replace(`${p.name} `, "") : String(e.payload.subject ? `${e.payload.subject}\n\n` : "") + String(e.payload.body ?? e.payload.thought ?? e.payload.title ?? "")}</span>
         </button>
       </li>
     );
@@ -309,7 +307,7 @@ export function Person({ id }: { id: string }) {
 
       <div className="segmented tabs" role="tablist">
         <button role="tab" aria-selected={tab === "talk"} onClick={() => setTab("talk")}>
-          Conversation
+          Activity
         </button>
         <button role="tab" aria-selected={tab === "profile"} onClick={() => setTab("profile")}>
           Profile
@@ -325,13 +323,9 @@ export function Person({ id }: { id: string }) {
         <Profile sections={p.profile} />
       ) : (
         <>
-          <label className="check">
-            <input type="checkbox" checked={showThoughts} onChange={(e) => setState({ showThoughts: e.target.checked })} />
-            Show what {first} thinks next to what they say
-          </label>
           <div className="convo" ref={scroller}>
             {convo.length === 0 ? (
-              <p className="muted">No conversation yet. Write to {first} in the box below the map.</p>
+              <p className="muted">Nothing from {first} yet.</p>
             ) : (
               <ol>{convo.map(line)}</ol>
             )}
