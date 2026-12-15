@@ -11,12 +11,16 @@
 //   auto      byok if a key is set, else sampling if the client supports it,
 //             else client turns
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
+  buildResult,
   ClientTurnQueue,
   createSim,
+  createStore,
+  loadPack,
+  type RunResult,
   fmtSim,
   hasAnyKey,
   loadScenario,
@@ -44,6 +48,7 @@ export interface RunInfo {
   pending_turns: number;
   error?: string;
   report_file?: string;
+  result_file?: string;
 }
 
 interface Run {
@@ -85,8 +90,12 @@ export class RunManager {
   readonly turns: ClientTurnQueue;
   private runs = new Map<string, Run>();
 
+  /**
+   * One manager can serve many MCP sessions (HTTP): runs, worlds and the turn
+   * queue are shared, so a client that reconnects finds its runs again. Each
+   * run samples through the session that started it.
+   */
   constructor(
-    private readonly server: Server,
     private readonly opts: { runsDir?: string; noiseLibraries?: string[]; turnTimeoutMs?: number } = {},
   ) {
     this.turns = new ClientTurnQueue({ timeoutMs: opts.turnTimeoutMs });
@@ -97,8 +106,8 @@ export class RunManager {
   }
 
   /** Resolve "auto" against what is available right now. */
-  resolveModels(choice: ModelChoice): Exclude<ModelChoice, "auto"> {
-    const canSample = !!this.server.getClientCapabilities()?.sampling;
+  resolveModels(choice: ModelChoice, server: Server): Exclude<ModelChoice, "auto"> {
+    const canSample = !!server.getClientCapabilities()?.sampling;
     if (choice === "sampling" && !canSample) throw new Error("this MCP client does not support sampling; use models: client (client turns) or byok");
     if (choice === "byok" && !hasAnyKey()) throw new Error("no provider key set on the server (e.g. OPENCODE_API_KEY); use models: sampling or client");
     if (choice !== "auto") return choice;
@@ -106,7 +115,7 @@ export class RunManager {
     return canSample ? "sampling" : "client";
   }
 
-  async start(o: {
+  async start(server: Server, o: {
     scenarioFile: string;
     kind: "run" | "chat";
     models: ModelChoice;
@@ -120,7 +129,7 @@ export class RunManager {
     replaceInputs?: boolean;
     task?: string;
   }): Promise<Run> {
-    const models = this.resolveModels(o.models);
+    const models = this.resolveModels(o.models, server);
     const loaded = loadScenario(o.scenarioFile);
     const base: Scenario = { ...loaded, noiseLibraryDirs: [...(loaded.noiseLibraryDirs ?? []), ...(this.opts.noiseLibraries ?? [])] };
     const external = models === "sampling" || models === "client";
@@ -147,7 +156,7 @@ export class RunManager {
       runsDir: this.runsDir,
       runtime: o.runtime ?? "inproc",
       mode: models === "offline" ? "offline" : models === "byok" ? "live" : "auto",
-      external: models === "sampling" ? samplingCompleter(this.server) : models === "client" ? this.turns.completer(world) : undefined,
+      external: models === "sampling" ? samplingCompleter(server) : models === "client" ? this.turns.completer(world) : undefined,
       heuristicTiers,
     });
     const run: Run = {
@@ -161,12 +170,9 @@ export class RunManager {
       run.busy = this.track(run, async () => {
         const stats = await sim.kernel.run();
         run.info.stats = stats;
-        const { markdown } = await sim.report();
-        const dir = path.join(this.runsDir, world);
-        mkdirSync(dir, { recursive: true });
-        const file = path.join(dir, "report.md");
-        writeFileSync(file, markdown);
-        run.info.report_file = file;
+        const { reportFile, resultFile } = await sim.finish({ models });
+        run.info.report_file = reportFile;
+        run.info.result_file = resultFile;
         if (run.info.status === "running") run.info.status = stats.stopReason === "stopped by user" ? "stopped" : "finished";
       });
     } else {
@@ -229,6 +235,31 @@ export class RunManager {
     return { done, replies: r.chatReplies.slice(before) };
   }
 
+  /**
+   * The structured result of a world, built from its event log. Works for open
+   * worlds (live, also mid-run), closed ones (their result.json) and, given the
+   * scenario, any world whose log is in the store.
+   */
+  async result(world: string, scenarioFile?: string): Promise<{ status: string; result: RunResult }> {
+    const open = this.runs.get(world);
+    if (open) return { status: open.info.status, result: await open.sim.result() };
+    if (scenarioFile) {
+      const scn = loadScenario(scenarioFile);
+      const pack = await loadPack(scn.packDir, { noiseLibraries: [...(scn.noiseLibraryDirs ?? []), ...(this.opts.noiseLibraries ?? [])] });
+      const store = await createStore(this.runsDir);
+      try {
+        const events = await store.read(world);
+        if (!events.length) throw new Error(`no events for world ${world}`);
+        return { status: "closed", result: buildResult({ world, events, pack, success: scn.success, scenarioId: scn.id, task: scn.task }) };
+      } finally {
+        await store.close?.();
+      }
+    }
+    const file = path.join(this.runsDir, world, "result.json");
+    if (existsSync(file)) return { status: "closed", result: JSON.parse(readFileSync(file, "utf8")) as RunResult };
+    throw new Error(`world ${world} is not open and has no result.json; pass its scenario to rebuild the result from the log`);
+  }
+
   async stop(world: string): Promise<RunInfo> {
     const r = this.get(world);
     r.sim.kernel.stop();
@@ -241,6 +272,16 @@ export class RunManager {
   async close(world: string): Promise<void> {
     const r = this.get(world);
     if (r.busy) await this.stop(world);
+    // Chat worlds end here: log run.ended and write report.md + result.json.
+    if (!r.info.result_file) {
+      try {
+        const { reportFile, resultFile } = await r.sim.finish({ models: r.info.models });
+        r.info.report_file = reportFile;
+        r.info.result_file = resultFile;
+      } catch {
+        // a failed world still closes; its log stays readable
+      }
+    }
     await r.sim.close();
     this.runs.delete(world);
   }

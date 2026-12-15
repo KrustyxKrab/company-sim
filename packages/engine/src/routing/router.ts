@@ -161,6 +161,7 @@ export class Router {
     return this.gateway.complete({
       tier: "T1",
       purpose: "glance",
+      agent: p.id,
       // Stable prefix per agent for prompt caching; the event goes last.
       system:
         `You are the attention filter of one employee at ${this.pack.company.name}. ` +
@@ -247,15 +248,28 @@ export class Router {
       const ps = s.people.get(p.id);
       const slip = rollSlips(p, this.seed, `e${e.seq}`, this.dials, ps?.daily);
       let reason = g.value.reason;
+      const fired: { misread?: boolean; no_reply?: boolean; delay_minutes?: number } = {};
       if (slip.misread && decision !== "ignore") {
         decision = decision === "act" ? "note" : "act";
         reason += " (misread)";
+        fired.misread = true;
       }
       if (decision === "act" && slip.noReply) {
         decision = "note";
         reason += " (slipped: never got round to it)";
+        fired.no_reply = true;
       }
-      result.stages.push({ agent: p.id, stage: "glance", passed: decision === "act", decision, reason });
+      if (decision === "act" && slip.delayMinutes) fired.delay_minutes = slip.delayMinutes;
+      result.stages.push({
+        agent: p.id,
+        stage: "glance",
+        passed: decision === "act",
+        decision,
+        reason,
+        model_decision: g.value.decision,
+        urgency: g.value.urgency,
+        ...(Object.keys(fired).length ? { slip: fired } : {}),
+      });
       if (decision === "act") {
         const at = Math.max(s.now, e.ts_sim) + slip.delayMinutes + Math.round((1 - g.value.urgency) * 30);
         result.wakes.push({ agent: p.id, at, triggers: [e.id], urgency: g.value.urgency, reason });
