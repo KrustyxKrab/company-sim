@@ -1,4 +1,4 @@
-import { api, COMPANY, dayOf, setState, timeOf, useStore } from "../store";
+import { api, COMPANY, dayOf, latestInput, setState, timeOf, useStore } from "../store";
 
 const SPEEDS = [
   { v: 2, label: "Slow" },
@@ -8,7 +8,7 @@ const SPEEDS = [
 
 function status(c: { playing: boolean; idle: boolean; stopReason: string | null }): { text: string; tone: "" | "danger" } {
   if (c.stopReason) return { text: `Stopped: ${c.stopReason.replace(/^budget: /, "budget reached, ")}`, tone: "danger" };
-  if (c.idle) return { text: "Waiting for you: nobody has anything left to do", tone: "" };
+  if (c.playing && c.idle) return { text: "Quiet", tone: "" };
   return { text: c.playing ? "Running" : "Paused", tone: "" };
 }
 
@@ -29,6 +29,7 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
   const hello = useStore((s) => s.hello);
   const clock = useStore((s) => s.clock);
   const connected = useStore((s) => s.connected);
+  const testing = useStore((s) => latestInput(s.events));
   if (!hello || !clock) {
     return (
       <header className="topbar">
@@ -37,23 +38,26 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
     );
   }
   const st = status(clock);
-  const running = clock.playing && !clock.idle && !clock.stopReason;
+  const running = clock.playing && !clock.stopReason;
   return (
     <header className="topbar">
       <div className="title">
         <button className="company link" onClick={() => setState({ selected: COMPANY, focusEvent: null })} title="What the simulation knows about the company">
           {hello.company.name}
         </button>
-        <span className="scenario">{hello.scenario.title}</span>
+        <span className="scenario" title={testing ?? undefined}>{testing ? `Testing: ${testing}` : "Runs on its own. Optional: inject a message, email or news to test it"}</span>
       </div>
 
-      <div className="controls">
+      <div className="transport" role="group" aria-label="Simulation">
         <button
           className="btn primary play"
           onClick={() => api.control({ playing: !clock.playing })}
           disabled={!!clock.stopReason}
           aria-label={running ? "Pause" : "Play"}
         >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            {running ? <path d="M5 3.5v9M11 3.5v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <path d="M5 3.2v9.6L12.5 8Z" fill="currentColor" />}
+          </svg>
           {running ? "Pause" : "Play"}
         </button>
         <div className="segmented" role="group" aria-label="Speed">
@@ -63,17 +67,20 @@ export function TopBar({ mode, onTheme }: { mode: "light" | "dark"; onTheme: () 
             </button>
           ))}
         </div>
+        <span className="divider" aria-hidden="true" />
         <div className="clock" aria-label="Simulated time">
-          <span>{dayOf(clock.now)}</span>
           <span className="time">{timeOf(clock.now).slice(4)}</span>
+          <span>{dayOf(clock.now)}</span>
         </div>
       </div>
 
-      <div className={`status ${st.tone}`}>{st.text}</div>
-
       <div className="end">
-        <span className="muted small" title={hello.offline ? "No API key set: simple rules stand in for the models" : `${clock.calls} model calls`}>
-          {hello.offline ? "Offline mode" : `$${clock.cost_usd.toFixed(3)} spent`}
+        <span className={`chip status ${st.tone} ${running ? "live" : ""}`} title={st.text}>
+          <i className="dot" aria-hidden="true" />
+          {st.text}
+        </span>
+        <span className="chip" title={hello.offline ? "No API key set: simple rules stand in for the models" : `${clock.calls} model calls`}>
+          {hello.offline ? "Offline" : `$${clock.cost_usd.toFixed(3)}`}
         </span>
         <button className="btn icon" onClick={onTheme} aria-label={mode === "dark" ? "Use light theme" : "Use dark theme"}>
           <ThemeIcon dark={mode === "dark"} />
