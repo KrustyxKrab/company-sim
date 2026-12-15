@@ -102,6 +102,16 @@ export async function startServer(o: ServerOptions) {
     broadcast({ type: "clock", clock: clock(), people: people() });
   }
 
+  /** Close the run in the log and write report.md + result.json. finish() is idempotent. */
+  async function endRun(reason: string) {
+    try {
+      const { reportFile } = await sim.finish({ reason });
+      log(`run ${sim.worldId} ended (${reason}): ${path.dirname(reportFile)}`);
+    } catch (err) {
+      log(`! could not end run: ${(err as Error).message}`);
+    }
+  }
+
   async function boot() {
     recent.length = 0;
     stopReason = null;
@@ -212,6 +222,7 @@ export async function startServer(o: ServerOptions) {
         const live = sim.kernel.nextLiveAt();
         if (skipQuiet && (live === null || live > target + 60)) target = Math.max(target, Math.min(live ?? target + 120, sim.kernel.now + 240));
         stopReason = await sim.kernel.runUntil(target);
+        if (stopReason) await endRun(stopReason);
       }
     } catch (err) {
       log(`! tick failed: ${(err as Error).message}`);
@@ -259,6 +270,7 @@ export async function startServer(o: ServerOptions) {
         return json(200, { event_id: e.id });
       }
       if (url.pathname === "/api/reset" && req.method === "POST") {
+        await endRun("replaced by a new world");
         await sim.close();
         await boot();
         return json(200, { world: sim.worldId });
@@ -291,6 +303,7 @@ export async function startServer(o: ServerOptions) {
       for (const c of clients) c.close();
       wss.close();
       await new Promise((r) => server.close(r));
+      await endRun("server closed");
       await sim.close();
     },
   };

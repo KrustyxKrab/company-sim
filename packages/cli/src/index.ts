@@ -169,7 +169,7 @@ async function main() {
     case "serve": {
       if (!a) throw new Error("usage: sim serve <scenario.yaml> [--port 4173] [--speed 6]");
       const staticDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
-      await startServer({
+      const srv = await startServer({
         scenario: loadScenario(a),
         port: Number(opt("port") ?? 4173),
         speed: Number(opt("speed") ?? 10),
@@ -177,6 +177,15 @@ async function main() {
         runtime: opt("runtime") as "inproc" | "worker" | undefined,
         staticDir,
       });
+      // Ctrl+C ends the run cleanly so it gets report.md and result.json.
+      let closing = false;
+      for (const sig of ["SIGINT", "SIGTERM"] as const) {
+        process.on(sig, () => {
+          if (closing) process.exit(1);
+          closing = true;
+          srv.close().finally(() => process.exit(0));
+        });
+      }
       return;
     }
     case "init":

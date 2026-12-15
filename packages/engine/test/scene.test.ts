@@ -78,14 +78,16 @@ describe("personality card", () => {
     const card = personalityCard(cfo);
     expect(card.axes).toHaveLength(4);
     expect(card.axes[0]!.kind).toBe("sampled"); // the terminal's MBTI was sampled with a seed
-    expect(card.grounding).toMatch(/Synthetic/);
+    // The noise compiler now writes a grounding summary; the card shows it as is.
+    expect(card.grounding).toBe(cfo.noise.grounding!.summary);
+    expect(card.grounding).toMatch(/sampled/);
     expect(card.prompt).toContain(`## Personality (${card.type})`);
     expect(card.effects.map((e) => e.where)).toEqual(["Prompt", "Attention", "Biases", "Slips", "Daily state"]);
   });
 
   it("reads an MBTI-only profile as MBTI only, with untouched traits at their defaults", async () => {
     const pack = await loadPack(PACK);
-    const p = { ...pack.people[0]!, noise: { ...pack.people[0]!.noise, traits: { risk_appetite: 0.5, conscientiousness: 0.6, neuroticism: 0.4, curiosity: 0.5, agreeableness: 0.5 }, biases: {}, provenance: {} } };
+    const p = { ...pack.people[0]!, noise: { ...pack.people[0]!.noise, traits: { risk_appetite: 0.5, conscientiousness: 0.6, neuroticism: 0.4, curiosity: 0.5, agreeableness: 0.5 }, biases: {}, provenance: {}, grounding: undefined } };
     const card = personalityCard(p);
     expect(card.axes.every((a) => a.kind === "measured")).toBe(true);
     expect(card.traits.every((t) => t.kind === "default")).toBe(true);
@@ -98,8 +100,9 @@ describe("personality card", () => {
     const noise = {
       ...base.noise,
       grounding: {
-        basis: "real_data",
+        basis: "real_data" as const,
         summary: "Interview with the controller, March",
+        sources: [{ kind: "interview", label: "controller, March" }],
         fields: { "traits.curiosity": { value: 0.7, source: "interview", confidence: "medium", why: "asked about new tools", evidence: "Ich probiere gern Neues aus." } },
       },
     };
